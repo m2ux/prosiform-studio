@@ -18,9 +18,6 @@
 
 Agentic development runs on Markdown: agent guides, skills, rules, specs, prompts and procedures. These files are read by people and by models, live in folders beside the code, and have to fit in a model's context. Prosiform Studio keeps MarkText's fast, clean editor and adapts it to that work.
 
-> [!NOTE]
-> Prosiform Studio is an independent fork of [MarkText](https://github.com/marktext/marktext).
-
 ## Key Features
 
 ### Read and compare documents
