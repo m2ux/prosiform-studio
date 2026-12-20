@@ -1086,6 +1086,7 @@
     "unsaved": "Le mode lecture est activé. Les modifications non enregistrées sont conservées et l’enregistrement automatique est suspendu.",
     "failed": "Impossible de changer le mode du document",
     "closeSave": "Passer en mode édition et enregistrer",
+    "configViewOnly": "Les fichiers de configuration sont en lecture seule.",
     "exportSource": "Choisissez une destination d’exportation différente du fichier source.",
     "unavailable": "Indisponible en mode lecture",
     "viewImage": "Afficher l’image",

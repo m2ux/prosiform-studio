@@ -1086,6 +1086,7 @@
     "unsaved": "De leesmodus is ingeschakeld. Niet-opgeslagen wijzigingen blijven behouden en automatisch opslaan is gepauzeerd.",
     "failed": "De documentmodus kon niet worden gewijzigd",
     "closeSave": "Overschakelen naar bewerkingsmodus en opslaan",
+    "configViewOnly": "Configuratiebestanden zijn alleen-lezen.",
     "exportSource": "Kies een andere exportbestemming dan het bronbestand.",
     "unavailable": "Niet beschikbaar in leesmodus",
     "viewImage": "Afbeelding bekijken",

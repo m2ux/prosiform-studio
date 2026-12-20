@@ -1086,6 +1086,7 @@
     "unsaved": "Okuma Modu açık. Kaydedilmemiş değişiklikler korunuyor ve otomatik kaydetme duraklatıldı.",
     "failed": "Belge modu değiştirilemedi",
     "closeSave": "Düzenleme Moduna Geç ve Kaydet",
+    "configViewOnly": "Yapılandırma dosyaları salt okunurdur.",
     "exportSource": "Dışa aktarma için kaynak dosyadan farklı bir hedef seçin.",
     "unavailable": "Okuma Modunda kullanılamaz",
     "viewImage": "Görseli Görüntüle",

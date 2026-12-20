@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { expectNoRendererErrors, launchElectron, waitForEditor } from './helpers'
+import { expectNoRendererErrors, launchElectron, sendIpcToRenderer, waitForEditor } from './helpers'
 
 const configs = {
   'caps.json': '{"review": {"cap": "7", "flags": [true, null]}, "other": 5}\n',
@@ -97,6 +97,63 @@ for (const mode of ['edit', 'read']) {
     }
   })
 }
+
+test('Save As and rename keep editable documents separate from view-only configurations', async() => {
+  const dir = writeDocs()
+  const markdown = path.join(dir, 'index.md')
+  const config = path.join(dir, 'caps.json')
+  const destination = path.join(dir, 'draft.YAML')
+  const { app, page } = await launchElectron([config, markdown], {
+    preferences: { language: 'en', defaultOpenMode: 'edit' },
+    windowLayout: { showTabBar: true },
+    suppressErrorDialog: true
+  })
+  try {
+    await page.locator('.tabs-container > li').filter({ hasText: 'index.md' }).click()
+    await waitForEditor(page)
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = async() => ({ canceled: false, filePath })
+    }, destination)
+    await sendIpcToRenderer(app, 'mt::editor-ask-file-save-as')
+    await expect(page.getByText(/Configuration files are view-only/).first()).toBeVisible()
+    await expect(page.locator('.tabs-container > li.active')).toHaveText('index.md')
+    const move = (src: string, dest: string) => page.evaluate(([src, dest]) =>
+      window.electron.ipcRenderer.invoke('mt::fs::move', src, dest), [src, dest])
+    await expect(move(markdown, destination)).rejects.toThrow(/view-only/)
+    await expect(move(config, path.join(dir, 'caps.md'))).rejects.toThrow(/view-only/)
+    expect(fs.existsSync(destination)).toBe(false)
+    expect(fs.readFileSync(config, 'utf8')).toBe(configs['caps.json'])
+    await expectNoRendererErrors(app)
+  } finally {
+    await app.close()
+  }
+})
+
+test('an externally deleted configuration closes without a save prompt', async() => {
+  const dir = writeDocs()
+  const config = path.join(dir, 'caps.json')
+  const { app, page } = await launchElectron([path.join(dir, 'index.md'), config], {
+    preferences: { language: 'en' },
+    windowLayout: { showTabBar: true },
+    suppressErrorDialog: true
+  })
+  try {
+    const tab = page.locator('.tabs-container > li').filter({ hasText: 'caps.json' })
+    await tab.click()
+    await expectSource(page, 'caps.json')
+    await app.evaluate(({ dialog }) => {
+      dialog.showMessageBox = async() => ({ response: 0, checkboxChecked: false })
+    })
+    fs.unlinkSync(config)
+    await expect(page.getByText(/has been removed on disk/)).toBeVisible()
+    await tab.locator('.close-icon').click()
+    await expect(tab).toHaveCount(0)
+    expect(fs.existsSync(config)).toBe(false)
+    await expectNoRendererErrors(app)
+  } finally {
+    await app.close()
+  }
+})
 
 for (const from of ['The file pane', 'Open File']) {
   test(from + ' opens highlighted, view-only configuration tabs', async() => {

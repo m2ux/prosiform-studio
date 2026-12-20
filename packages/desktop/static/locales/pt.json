@@ -1086,6 +1086,7 @@
     "unsaved": "O modo de leitura está ativado. As alterações não salvas são mantidas e o salvamento automático está pausado.",
     "failed": "Não foi possível alterar o modo do documento",
     "closeSave": "Alternar para o modo de edição e salvar",
+    "configViewOnly": "Os ficheiros de configuração são apenas de leitura.",
     "exportSource": "Escolha um destino de exportação diferente do arquivo de origem.",
     "unavailable": "Indisponível no modo de leitura",
     "viewImage": "Ver imagem",

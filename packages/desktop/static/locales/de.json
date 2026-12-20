@@ -1086,6 +1086,7 @@
     "unsaved": "Der Lesemodus ist aktiviert. Ungespeicherte Änderungen bleiben erhalten; das automatische Speichern ist pausiert.",
     "failed": "Der Dokumentmodus konnte nicht gewechselt werden",
     "closeSave": "Zum Bearbeitungsmodus wechseln und speichern",
+    "configViewOnly": "Konfigurationsdateien können nur angezeigt werden.",
     "exportSource": "Wählen Sie ein anderes Exportziel als die Quelldatei.",
     "unavailable": "Im Lesemodus nicht verfügbar",
     "viewImage": "Bild anzeigen",

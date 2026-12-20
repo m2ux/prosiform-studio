@@ -64,6 +64,12 @@ interface PendingCheckpoint {
   reject(error: Error): void
   timeout: ReturnType<typeof setTimeout>
 }
+class ConfigFileError extends Error {
+  constructor() {
+    super(t('readingMode.configViewOnly'))
+  }
+}
+
 const displays = () =>
   screen.getAllDisplays().map((display) => ({ id: String(display.id), workArea: display.workArea }))
 const primary = () => String(screen.getPrimaryDisplay().id)
@@ -1229,7 +1235,8 @@ export class SessionHost {
     const document = this._owner()
       .getWindow(windowId)
       ?.documents.find((document) => document.id === documentId)
-    if (!document || (document.readOnly && !allowReadOnly)) return { status: 'failed' }
+    if (!document || (document.readOnly && !allowReadOnly) ||
+      (document.resource.kind === 'file' && hasConfigExtension(document.resource.location.path))) return { status: 'failed' }
     let previousPath = ''
     let savedMarkdown = ''
     let savedFormat = document.saveFormat
@@ -1252,6 +1259,7 @@ export class SessionHost {
           })
           if (choice.canceled || !choice.filePath) return null
           destination = choice.filePath
+          if (hasConfigExtension(destination)) throw new ConfigFileError()
         } else {
           const current = await this._diskBaseline(destination)
           const baseline = capture.baseline
@@ -1325,7 +1333,7 @@ export class SessionHost {
         documentId,
         error instanceof Error ? error.message : String(error)
       )
-      this.report(error, windowId)
+      if (!(error instanceof ConfigFileError)) this.report(error, windowId)
       return { status: 'failed' }
     } finally {
       if (allowReadOnly && document.readOnly) {
@@ -1392,6 +1400,10 @@ export class SessionHost {
           const destination = relocateResourcePath(document.resource.location.canonicalPath, relocation)
           return destination === null ? [] : [{ document, destination }]
         }) ?? []
+    if (affected.some(({ document, destination }) => document.resource.kind === 'file' &&
+      hasConfigExtension(document.resource.location.path) !== hasConfigExtension(destination))) {
+      throw new ConfigFileError()
+    }
     if (!affected.length) {
       await move()
       this._accessor.menu.relocateRecentlyUsedDocuments(relocation)
@@ -1527,6 +1539,7 @@ export class SessionHost {
         ...statuses,
         { documentId: document.id, diskMissing: true, diskConflict: false }
       ])
+      if (hasConfigExtension(payload.change.pathname)) return
       const result = await this._owner().observeDisk(windowId, document.id, null)
       if (result.status !== 'persisted')
         this.report(new Error('Deleted file recovery was not persisted'), windowId)
@@ -1600,6 +1613,12 @@ export class SessionHost {
   }
 
   report(error: unknown, windowId?: string): void {
+    if (error instanceof ConfigFileError && windowId) {
+      this._native(windowId).webContents.send('mt::show-notification', {
+        title: t('readingMode.title'), type: 'error', message: error.message
+      })
+      return
+    }
     log.error('Session recovery operation failed', error)
     const native = windowId
       ? this._editors.get(windowId)?.browserWindow
