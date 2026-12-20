@@ -55,6 +55,11 @@ describe('structured keys', () => {
     expect(selectStructuredValue(chosen, '/review', '{"review":[1e500,"2"]}').content).toBe('[1e500,"2"]')
   })
 
+  it('retains JSON numeric literals including negative zero and large exponents', () => {
+    const source = '{"cap":[-0, -0.0, 1E+500, 9007199254740993]}'
+    expect(selectStructuredValue(chosen, '/cap', source).content).toBe('[-0,-0.0,1E+500,9007199254740993]')
+  })
+
   it('locates escaped JSON keys in tab-indented source', () => {
     const source = '{\n\t"\\uD834\\uDD1E": {\n\t\t"\\u0063ap": 7\n\t}\n}'
     const result = selectStructuredValue(chosen, '/𝄞/cap', source)

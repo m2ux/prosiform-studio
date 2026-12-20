@@ -118,11 +118,12 @@ export async function resolveStructuredTarget(pathname: string, anchor: string, 
 }
 
 /** Use each decimal token directly so a preview retains digits outside JavaScript's number precision. */
-function encode(node: unknown): string {
+function encode(node: unknown, json: boolean): string {
   if (node === null) return 'null'
-  if (isSeq(node)) return '[' + node.items.map(encode).join(',') + ']'
-  if (isMap(node)) return '{' + node.items.map(pair => encode(pair.key) + ':' + encode(pair.value)).join(',') + '}'
+  if (isSeq(node)) return '[' + node.items.map(item => encode(item, json)).join(',') + ']'
+  if (isMap(node)) return '{' + node.items.map(pair => encode(pair.key, json) + ':' + encode(pair.value, json)).join(',') + '}'
   if (!isScalar(node)) throw new Error('Invalid data value')
+  if (json && node.source && (typeof node.value === 'bigint' || typeof node.value === 'number')) return node.source
   if (typeof node.value === 'bigint') return String(node.value)
   if (typeof node.value !== 'number') return JSON.stringify(node.value)
   if (!node.source) throw new Error('Missing numeric token')
@@ -137,7 +138,8 @@ function encode(node: unknown): string {
 export function selectStructuredValue(pathname: string, anchor: string, source: string): { content: string; start: number; end: number } {
   const keys = pointer(anchor)
   // JSON syntax is stricter than the shared source-range parser's YAML grammar.
-  if (/\.json$/i.test(pathname)) JSON.parse(source)
+  const json = /\.json$/i.test(pathname)
+  if (json) JSON.parse(source)
   // The parser's pairwise duplicate check is quadratic on wide maps. Check each map once below.
   const doc = parseDocument(source, { schema: 'core', intAsBigInt: true, resolveKnownTags: false, uniqueKeys: false })
   if (doc.errors.length || doc.warnings.length) throw new Error('Invalid structured data')
@@ -171,5 +173,5 @@ export function selectStructuredValue(pathname: string, anchor: string, source: 
     node = pair.value
   }
   if (!range) throw new Error('Missing key range')
-  return { content: encode(node), start: range[0], end: range[1] }
+  return { content: encode(node, json), start: range[0], end: range[1] }
 }

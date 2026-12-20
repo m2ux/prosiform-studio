@@ -77,7 +77,7 @@ export const resolveLinkPreview = async(
     try {
       const content = decodeText(truncated ? bytes.subarray(0, TEXT_PREVIEW_BYTES) : bytes, truncated)
       // eslint-disable-next-line no-control-regex
-      if (/[\x00-\x08\x0B\x0E-\x1A\x1C-\x1F\x7F]/.test(content)) return { kind: 'unsupported' }
+      if (/[\x00-\x08\x0B\x0E-\x1A\x1C-\x1F\x7F]/.test(content)) throw new Error('Binary content')
       if (pointer) {
         const { content: value, start, end } = selectStructuredValue(pathname, anchor, content.replace(/\r\n?/g, '\n'))
         return { kind: 'text', pathname, anchor, configKey: { start, end }, content: value, truncated: false }

@@ -39,6 +39,11 @@ describe('desktop structured links', () => {
     expect(await resolve(sender)).toMatchObject({ content: '2' })
   })
 
+  it('marks a pointer into invalid binary data as unresolved', async() => {
+    writeFileSync(path.join(root, 'invalid.yaml'), 'key: 1\0')
+    expect(await resolveLinkPreview('invalid.yaml#/key', root)).toMatchObject({ kind: 'missing', anchor: '/key' })
+  })
+
   it.each([
     'absent.json#/name',
     'strict.json#/unknown',
