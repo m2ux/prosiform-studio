@@ -1,0 +1,15 @@
+[
+  {
+    "pull_request": "https://github.com/m2ux/prosiform-studio/pull/119",
+    "head": "a07aab1ad7acf27cec75d68926acdbb876f4325d",
+    "base": "610db6473d115318d1557d2676cd54fccfbe277e",
+    "base_ref": "develop",
+    "url": "https://github.com/m2ux/prosiform-studio/blob/engineering/artifacts/planning/2026-12-20-117-f17-document-panes/agent-review.json",
+    "reviewer": "Codex",
+    "reviewed_at": "2026-12-20T17:27:00Z",
+    "scope": "Reviewed the complete two-file integration diff, the document grid's slot placement and pane reorder path, the way the pane store retains focus and selected tabs, and the existing pointer-capture and keyboard resizing patterns. Checked single-pane mounting, the shared tracks and the divider crossing, bounds at narrow sizes, and pointer capture cleanup on release and when switching layouts. The operating system's inotify quota also blocks an isolated retry of the desktop image-path watcher test, whose source path and test are identical on the base revision.",
+    "criteria": "AC1: Electron measured the left and right column widths after a drag in two-pane mode. AC2: Electron moved both dividers in four-pane mode and measured aligned rows and columns. AC3: Electron reached both limits on both axes, verified all four panes remained visible, and compared their selected documents, background tab, and active editing pane.",
+    "validation": "The focused Electron divider test, 38 pane-store tests, the production build, typecheck, targeted lint and diff check passed. Full desktop unit results and the host watcher limitation are recorded in https://github.com/m2ux/prosiform-studio/blob/engineering/artifacts/planning/2026-12-20-117-f17-document-panes/verification.md.",
+    "findings": []
+  }
+]
