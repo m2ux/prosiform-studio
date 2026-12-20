@@ -23,3 +23,7 @@ Revision `f98c689b8ff946da0fa256b32367a36790953dcf` uses the editor's neutral fo
 ## Divider line appearance
 
 Revision `a13956cb1973bf85c0f4ae4b66260924f09c430b` draws a one-pixel divider within a transparent six-pixel grab area. Hover and drag change the line's shade and leave the grab area transparent. On private Xvfb, both orientations passed the line, hover and keyboard focus assertions in the light and dark themes, and the divider resize scenario passed. The production build, targeted ESLint and diff check passed.
+
+## Merge and closure
+
+[PR #119](https://github.com/m2ux/prosiform-studio/pull/119) merged into `develop` at `1ce1208980f8a72aa503e1a75de0742f8e2a1de3` after all pull-request checks passed. GitHub reported no separate check runs on the merge commit. The Electron divider acceptance scenario passed in the v0.11.0 release checkout based on that merge; the candidate changes only application versions and the changelog. All three criteria were checked and #119 was the sole Development-linked pull request when #117 closed Completed.
