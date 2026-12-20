@@ -310,23 +310,37 @@ const paneArea = (pane: number): Record<string, string> | undefined =>
   grid-template-rows: var(--pane-rows);
 }
 .pane-divider {
-  background: var(--editorColor10);
+  position: relative;
   touch-action: none;
   user-select: none;
+}
+.pane-divider::after {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  background: var(--editorColor10);
+  pointer-events: none;
+  content: '';
 }
 .pane-divider.is-column {
   grid-column: 2;
   grid-row: 1 / -1;
   cursor: col-resize;
 }
+.pane-divider.is-column::after {
+  width: 1px;
+}
 .pane-divider.is-row {
   grid-column: 1 / -1;
   grid-row: 2;
   cursor: row-resize;
 }
-.pane-divider:hover,
-.pane-divider.is-dragging {
-  background: var(--editorColor30);
+.pane-divider.is-row::after {
+  height: 1px;
+}
+.pane-divider:hover::after,
+.pane-divider.is-dragging::after {
+  background: var(--editorColor50);
 }
 .pane-divider:focus-visible {
   outline: 2px solid var(--focusColor);
