@@ -894,6 +894,14 @@ export class SessionHost {
         )
       if (existing) {
         const openedPath = existing.resource.kind === 'file' ? existing.resource.location.path : pathname
+        // A link can arrive before the file watcher delivers the edit that shifted its key.
+        if (options.fromLink && hasConfigExtension(openedPath)) {
+          const data = await this._loadMarkdown(openedPath)
+          const baseline = existing.content.kind === 'disk' && existing.content.baseline
+          if (!baseline || !baseline.exists || !data.rawBaseline.exists || baseline.rawSha256 !== data.rawBaseline.rawSha256) {
+            await this._refreshDocument(id, data)
+          }
+        }
         this._native(id).webContents.send('mt::switch-tab-by-file_path', openedPath, options)
         return
       }
@@ -968,11 +976,15 @@ export class SessionHost {
           if (result.status !== 'persisted') this.report(new Error('Recovery metadata unavailable after bundle refresh'), id)
         }
         const data = { ...published, pathname: openedPath, filename: path.basename(openedPath) }
-        const payload = { type: 'change', change: { pathname: openedPath, data } }
-        await this.observeFile(id, payload)
-        this._native(id).webContents.send('mt::update-file', payload)
+        await this._refreshDocument(id, data)
       }
     })
+  }
+
+  private async _refreshDocument(id: string, data: Awaited<ReturnType<typeof loadMarkdownFile>>): Promise<void> {
+    const payload = { type: 'change', change: { pathname: data.pathname, data } }
+    await this.observeFile(id, payload)
+    this._native(id).webContents.send('mt::update-file', payload)
   }
 
   cancelPreview(windowId: string, requestId: number): void {

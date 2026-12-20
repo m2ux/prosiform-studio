@@ -81,14 +81,16 @@ export default defineComponent({
       onMouseleave: (event: MouseEvent) => emit('value-leave', event.currentTarget)
     }, children)
 
+    const revealKey = (node: VNode): void => {
+      node.el?.scrollIntoView({ block: 'center', inline: 'nearest' })
+    }
+
     const renderContent = (): VNodeChild[] => {
       const parts = tokens.value ?? [props.content]
       if (!props.source) return renderCode(props.content, parts, values.value, renderValue)
       const selection = props.selection
       return renderCode(props.content, parts, selection ? [selection] : [], (_, children) =>
-        h('mark', { key: selection?.start, onVnodeMounted: node => {
-          node.el?.scrollIntoView({ block: 'center', inline: 'nearest' })
-        } }, children)
+        h('mark', { onVnodeMounted: revealKey, onVnodeUpdated: revealKey }, children)
       )
     }
 

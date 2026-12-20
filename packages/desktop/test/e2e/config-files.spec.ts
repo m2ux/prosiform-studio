@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { expectNoRendererErrors, launchElectron, sendIpcToRenderer, waitForEditor } from './helpers'
+import { expectNoRendererErrors, launchElectron, sendIpcToRenderer, waitForEditor, waitForMenuReady } from './helpers'
 
 const configs = {
   'caps.json': '{"review": {"cap": "7", "flags": [true, null]}, "other": 5}\n',
@@ -91,6 +91,40 @@ for (const mode of ['edit', 'read']) {
         await error.locator('.el-notification__closeBtn').click()
         await expect(error).toHaveCount(0)
       }
+      await expectNoRendererErrors(app)
+    } finally {
+      await app.close()
+    }
+  })
+}
+
+for (const changed of [false, true]) {
+  test('repeating a pointer reveals the key in a split pane ' + (changed ? 'after a disk edit' : 'after scrolling'), async() => {
+    const dir = writeDocs()
+    const { app, page } = await launchElectron([path.join(dir, 'index.md')], {
+      preferences: { language: 'en', defaultOpenMode: 'read' },
+      windowLayout: { showTabBar: true },
+      suppressErrorDialog: true
+    })
+    try {
+      await waitForEditor(page)
+      await waitForMenuReady(app)
+      await page.getByRole('button', { name: 'Split into Halves' }).click()
+      const follow = () => link(page, 'Number').click()
+      const source = page.locator('.document-pane[data-pane="1"] .config-source')
+      const mark = source.locator('mark')
+      await follow()
+      await expect(mark).toHaveText('cap')
+      await expect(source.locator('.token.key').first()).toBeVisible()
+      await expect(mark).toBeInViewport()
+      await source.evaluate(el => { el.scrollTop = 0 })
+      await expect(mark).not.toBeInViewport()
+      const content = (changed ? '# Updated\n' : '') + configs['policy.yaml']
+      if (changed) fs.writeFileSync(path.join(dir, 'policy.yaml'), content)
+      await follow()
+      await expect(source).toHaveJSProperty('textContent', content)
+      await expect(mark).toHaveText('cap')
+      await expect(mark).toBeInViewport()
       await expectNoRendererErrors(app)
     } finally {
       await app.close()
