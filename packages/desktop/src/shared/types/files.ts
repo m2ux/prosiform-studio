@@ -108,6 +108,7 @@ export interface ConfigKey {
 }
 
 export interface TabOptions {
+  configAnchor?: string
   configKey?: ConfigKey
   readOnly?: boolean
   selected?: boolean

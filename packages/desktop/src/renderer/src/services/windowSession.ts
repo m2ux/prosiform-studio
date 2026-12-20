@@ -548,6 +548,8 @@ class WindowSession {
   }
 
   private async _save(id: string, saveAs = false): Promise<SaveDocumentResult> {
+    const file = this._editor.tabs.find(tab => tab.id === id)
+    if (file && !this._editor.finishConfigurationEdit(file)) return { status: 'canceled' }
     const checkpoint = await this._flush()
     if (
       !this._context ||
@@ -572,6 +574,7 @@ class WindowSession {
   }
 
   private async _close(ids: string[]): Promise<void> {
+    if (this._editor.tabs.some(file => ids.includes(file.id) && !this._editor.finishConfigurationEdit(file))) return
     if (!ids.length || !this._context) return
     await window.electron.ipcRenderer.invoke(
       'mt::state::close-documents',

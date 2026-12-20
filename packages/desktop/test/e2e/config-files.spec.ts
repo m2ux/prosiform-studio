@@ -5,7 +5,7 @@ import { expectNoRendererErrors, launchElectron, sendIpcToRenderer, waitForEdito
 
 const configs = {
   'caps.json': '{"review": {"cap": "7", "flags": [true, null]}, "other": 5}\n',
-  'policy.yaml': '# Policy\n'.repeat(100) + 'review:\n  cap: 7\nother: 5\n',
+  'policy.yaml': Array.from({ length: 60 }, (_, index) => 'note' + index + ': text\n').join('') + 'review:\n  cap: 7\nother: 5\n',
   'file with spaces.json': '{"limit":3}\n',
   'sample.yml': 'name: sample\n',
   'studio.toml': '[studio]\nname = "sample"\n'
@@ -37,15 +37,11 @@ function writeDocs(): string {
 
 const link = (page: Page, label: string) => page.locator('.editor-component .mu-link').filter({ hasText: label })
 
-async function expectSource(page: Page, name: keyof typeof configs): Promise<void> {
-  const language = name === 'sample.yml' ? 'yaml' : name.split('.')[1]
-  const tab = page.locator('.tabs-container > li.active')
-  await expect(tab).toHaveText(name)
-  await expect(tab.locator('.reading-lock')).toBeVisible()
-  const code = page.locator('.config-source code.language-' + language)
-  await expect(code).toHaveJSProperty('textContent', configs[name])
-  await expect(code.locator(language === 'yaml' ? '.token.key' : '.token.property').first()).toBeVisible()
-  expect(await code.evaluate(element => (element as HTMLElement).isContentEditable)).toBe(false)
+async function expectPreview(page: Page, name: keyof typeof configs): Promise<void> {
+  await expect(page.locator('.tabs-container > li.active')).toHaveText(name)
+  await expect(page.locator('[data-config-mode="preview"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.config-data')).toBeVisible()
+  await expect(page.locator('.config-data input, .config-data textarea, .config-field-edit')).toHaveCount(0)
 }
 
 for (const mode of ['edit', 'read']) {
@@ -68,9 +64,9 @@ for (const mode of ['edit', 'read']) {
         const text = await preview.locator('.link-preview-text').textContent()
         expect(JSON.parse(text ?? '')).toEqual(JSON.parse(value))
         await click(label)
-        await expectSource(page, target.split('#')[0] as keyof typeof configs)
-        const mark = page.locator('.config-source mark')
-        await expect(mark).toHaveText(key)
+        await expectPreview(page, target.split('#')[0] as keyof typeof configs)
+        const mark = page.locator('[data-config-selected="true"]')
+        await expect(mark).toContainText(key.replaceAll('"', ''))
         await expect(mark).toBeInViewport()
         await back()
       }
@@ -78,8 +74,8 @@ for (const mode of ['edit', 'read']) {
         await link(page, name).hover()
         await expect(preview.locator('.link-preview-text')).toHaveJSProperty('textContent', configs[name])
         await click(name)
-        await expectSource(page, name)
-        await expect(page.locator('.config-source mark')).toHaveCount(0)
+        await expectPreview(page, name)
+        await expect(page.locator('[data-config-selected="true"]')).toHaveCount(0)
         await back()
       }
       for (const [index, target] of broken.entries()) {
@@ -115,19 +111,18 @@ for (const changed of [false, true]) {
       await waitForMenuReady(app)
       await page.getByRole('button', { name: 'Split into Halves' }).click()
       const follow = () => link(page, 'Number').click()
-      const source = page.locator('.document-pane[data-pane="1"] .config-source')
-      const mark = source.locator('mark')
+      const source = page.locator('.document-pane[data-pane="1"] .configuration-tab')
+      const mark = source.locator('[data-config-selected="true"]')
       await follow()
-      await expect(mark).toHaveText('cap')
-      await expect(source.locator('.token.key').first()).toBeVisible()
+      await expect(mark).toContainText('cap')
       await expect(mark).toBeInViewport()
-      await source.evaluate(el => { el.scrollTop = 0 })
+      await source.locator('.config-data').evaluate(el => { el.scrollTop = 0 })
       await expect(mark).not.toBeInViewport()
-      const content = (changed ? '# Updated\n' : '') + configs['policy.yaml']
+      const content = changed ? 'added: updated\n' + configs['policy.yaml'] : configs['policy.yaml']
       if (changed) fs.writeFileSync(path.join(dir, 'policy.yaml'), content)
       await follow()
-      await expect(source).toHaveJSProperty('textContent', content)
-      await expect(mark).toHaveText('cap')
+      if (changed) await expect(source.getByText('updated', { exact: true })).toBeAttached()
+      await expect(mark).toContainText('cap')
       await expect(mark).toBeInViewport()
       await expectNoRendererErrors(app)
     } finally {
@@ -136,7 +131,7 @@ for (const changed of [false, true]) {
   })
 }
 
-test('Save As and rename keep editable documents separate from view-only configurations', async() => {
+test('Save As and rename keep editable documents separate from configuration files', async() => {
   const dir = writeDocs()
   const markdown = path.join(dir, 'index.md')
   const config = path.join(dir, 'caps.json')
@@ -153,12 +148,12 @@ test('Save As and rename keep editable documents separate from view-only configu
       dialog.showSaveDialog = async() => ({ canceled: false, filePath })
     }, destination)
     await sendIpcToRenderer(app, 'mt::editor-ask-file-save-as')
-    await expect(page.getByText(/Configuration files are view-only/).first()).toBeVisible()
+    await expect(page.getByText(/Close the tab before changing/).first()).toBeVisible()
     await expect(page.locator('.tabs-container > li.active')).toHaveText('index.md')
     const move = (src: string, dest: string) => page.evaluate(([src, dest]) =>
       window.electron.ipcRenderer.invoke('mt::fs::move', src, dest), [src, dest])
-    await expect(move(markdown, destination)).rejects.toThrow(/view-only/)
-    await expect(move(config, path.join(dir, 'caps.md'))).rejects.toThrow(/view-only/)
+    await expect(move(markdown, destination)).rejects.toThrow(/Close the tab/)
+    await expect(move(config, path.join(dir, 'caps.md'))).rejects.toThrow(/Close the tab/)
     expect(fs.existsSync(destination)).toBe(false)
     expect(fs.readFileSync(config, 'utf8')).toBe(configs['caps.json'])
     await expectNoRendererErrors(app)
@@ -170,7 +165,7 @@ test('Save As and rename keep editable documents separate from view-only configu
 test('an externally deleted configuration closes without a save prompt', async() => {
   const dir = writeDocs()
   const config = path.join(dir, 'caps.json')
-  const { app, page } = await launchElectron([path.join(dir, 'index.md'), config], {
+  const { app, page } = await launchElectron(['--read-only', path.join(dir, 'index.md'), config], {
     preferences: { language: 'en' },
     windowLayout: { showTabBar: true },
     suppressErrorDialog: true
@@ -178,7 +173,7 @@ test('an externally deleted configuration closes without a save prompt', async()
   try {
     const tab = page.locator('.tabs-container > li').filter({ hasText: 'caps.json' })
     await tab.click()
-    await expectSource(page, 'caps.json')
+    await expectPreview(page, 'caps.json')
     await app.evaluate(({ dialog }) => {
       dialog.showMessageBox = async() => ({ response: 0, checkboxChecked: false })
     })
@@ -194,7 +189,7 @@ test('an externally deleted configuration closes without a save prompt', async()
 })
 
 for (const from of ['The file pane', 'Open File']) {
-  test(from + ' opens highlighted, view-only configuration tabs', async() => {
+  test(from + ' opens configuration tabs in Preview', async() => {
     const dir = writeDocs()
     fs.writeFileSync(path.join(dir, 'excluded.json'), '{}')
     fs.writeFileSync(path.join(dir, 'ignored.bin'), '')
@@ -220,7 +215,7 @@ for (const from of ['The file pane', 'Open File']) {
           }, path.join(dir, name))
           await page.evaluate(() => window.electron.ipcRenderer.send('mt::cmd-open-file'))
         }
-        await expectSource(page, name)
+        await expectPreview(page, name)
       }
       await expectNoRendererErrors(app)
     } finally {

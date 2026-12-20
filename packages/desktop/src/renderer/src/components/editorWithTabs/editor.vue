@@ -72,6 +72,7 @@
 </template>
 
 <script setup lang="ts">
+import { hasConfigExtension } from '@shared/markdownExtensions'
 import { registerRenderedViewState, documentViewChanged } from '@/services/documentViewState'
 
 import {
@@ -998,7 +999,7 @@ const replaceMisspelling = (payload: unknown) => {
 }
 
 const handleUndo = () => {
-  if (sourceCode.value) {
+  if (hasConfigExtension(currentFile.value?.pathname) || sourceCode.value) {
     return
   }
 
@@ -1008,7 +1009,7 @@ const handleUndo = () => {
 }
 
 const handleRedo = () => {
-  if (sourceCode.value) {
+  if (hasConfigExtension(currentFile.value?.pathname) || sourceCode.value) {
     return
   }
 

@@ -109,6 +109,15 @@ export default function(keybindings: Keybindings, preferences: Preference): Menu
       }
     },
     {
+      label: t('configModes.title'),
+      submenu: (['preview', 'wysiwyg', 'edit'] as const).map(mode => ({
+        label: t('configModes.' + mode),
+        click(_item, window) {
+          ;(window as BrowserWindow | undefined)?.webContents.send('mt::configuration-mode', mode)
+        }
+      }))
+    },
+    {
       id: 'typewriterModeMenuItem',
       label: t('menu.view.typewriterMode'),
       accelerator: keybindings.getAccelerator('view.typewriter-mode') ?? undefined,

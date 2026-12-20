@@ -3,8 +3,9 @@ import { lstatSync, statSync } from 'fs'
 import path from 'path'
 import log from 'electron-log'
 import iconv from 'iconv-lite'
+import diff from 'fast-diff'
 import { LINE_ENDING_REG, LF_LINE_ENDING_REG, CRLF_LINE_ENDING_REG } from '../config'
-import { hasDocumentExtension, hasMarkdownExtension } from '@shared/markdownExtensions'
+import { hasConfigExtension, hasDocumentExtension, hasMarkdownExtension } from '@shared/markdownExtensions'
 import { normalizeAndResolvePath, writeFile } from '../filesystem'
 import { guessEncoding } from './encoding'
 import { getEncodingName, type Encoding } from 'common/encoding'
@@ -151,6 +152,35 @@ export const writeMarkdownFile = (
   return writeFile(pathname, buffer)
 }
 
+/** Preserve separators in the parts of the configuration draft that still match its disk source. */
+export function restoreConfigurationLineEndings(original: string, draft: string, lineEnding: LineEnding): string {
+  const separators = original.match(LINE_ENDING_REG) ?? []
+  const fallback = getLineEnding(lineEnding)
+  let index = 0
+  return diff(convertLineEndings(original, 'lf'), draft).map(([operation, text]) => {
+    if (operation === diff.INSERT) return text.replace(/\n/g, fallback)
+    const restored = text.replace(/\n/g, () => separators[index++] ?? fallback)
+    return operation === diff.EQUAL ? restored : ''
+  }).join('')
+}
+
+export async function writeConfigurationFile(
+  pathname: string, content: string, options: MarkdownDocumentOptions, source: string
+): Promise<void> {
+  const original = await fsPromises.readFile(source).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error
+    return null
+  })
+  if (original) {
+    const decoded = iconv.decode(original, options.encoding.encoding)
+    if (LF_LINE_ENDING_REG.test(decoded) && CRLF_LINE_ENDING_REG.test(decoded)) {
+      content = restoreConfigurationLineEndings(decoded, content, options.lineEnding)
+      return writeMarkdownFile(pathname, content, { ...options, adjustLineEndingOnSave: false })
+    }
+  }
+  return writeMarkdownFile(pathname, content, options)
+}
+
 export const loadMarkdownFile = async(
   pathname: string,
   preferredEol: LineEnding,
@@ -189,7 +219,7 @@ export const loadMarkdownFile = async(
     markdown = convertLineEndings(markdown, 'lf')
     // MarkText always uses LF internally. If the user did not request LF line
     // endings, we need to adjust on save.
-    adjustLineEndingOnSave = !autoNormalizeLineEndings && lineEnding !== 'lf'
+    adjustLineEndingOnSave = (!autoNormalizeLineEndings || hasConfigExtension(pathname)) && lineEnding !== 'lf'
   }
 
   if (trimTrailingNewline === 2) {

@@ -1,3 +1,5 @@
+import { hasConfigExtension } from '@shared/markdownExtensions'
+import { configurationView } from '@/services/configurationTabs'
 import type { UserPreferences } from '@shared/types/preferences'
 import { useEditorStore } from './editor'
 import { defineStore } from 'pinia'
@@ -291,6 +293,14 @@ export const usePreferencesStore = defineStore('preferences', {
     },
 
     TOGGLE_VIEW_MODE(entryName: keyof PreferencesState | string): void {
+      const editor = useEditorStore()
+      const file = editor.currentFile
+      if (file && hasConfigExtension(file.pathname) && ['sourceCode', 'typewriter', 'focus'].includes(entryName)) {
+        if (entryName === 'sourceCode') {
+          editor.SET_CONFIGURATION_MODE(configurationView(file).mode === 'edit' ? 'preview' : 'edit')
+        }
+        return
+      }
       if (
         (useEditorStore().currentFile?.readOnly || useEditorStore().currentFile?.modeChanging) &&
         ['sourceCode', 'typewriter', 'focus'].includes(entryName)
@@ -328,6 +338,9 @@ export const usePreferencesStore = defineStore('preferences', {
     },
 
     LISTEN_FOR_VIEW(): void {
+      window.electron.ipcRenderer.on('mt::configuration-mode', (_event, mode) => {
+        if (mode === 'preview' || mode === 'wysiwyg' || mode === 'edit') useEditorStore().SET_CONFIGURATION_MODE(mode)
+      })
       window.electron.ipcRenderer.on('mt::show-command-palette', () => {
         bus.emit('show-command-palette')
       })

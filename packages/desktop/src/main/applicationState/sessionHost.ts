@@ -8,9 +8,10 @@ import type AppMenu from '../menu'
 import type EditorWindow from '../windows/editor'
 import { resolveExistingPath, resolveProjectDirectory } from '../windows/projectRoots'
 import type WindowManager from '../app/windowManager'
+import { selectStructuredValue } from '../filesystem/structured'
 import { hasConfigExtension } from '@shared/markdownExtensions'
 import type { FileOpenOptions } from '../windows/editor'
-import { loadMarkdownFile, loadCliMarkdownFile, writeMarkdownFile } from '../filesystem/markdown'
+import { loadMarkdownFile, loadCliMarkdownFile, writeMarkdownFile, writeConfigurationFile } from '../filesystem/markdown'
 import { t } from '../i18n'
 import { documentWrites } from '../filesystem/documentWrites'
 import { createDefaultLayout } from '@shared/applicationState/defaults'
@@ -64,9 +65,9 @@ interface PendingCheckpoint {
   reject(error: Error): void
   timeout: ReturnType<typeof setTimeout>
 }
-class ConfigFileError extends Error {
+class DocumentFormatChangeError extends Error {
   constructor() {
-    super(t('readingMode.configViewOnly'))
+    super(t('readingMode.documentFormatChange'))
   }
 }
 
@@ -214,8 +215,8 @@ export class SessionHost {
 
   // A reopened saved document starts in Reading Mode when that is the default open mode, whatever
   // mode it was left in. Recovered documents with unsaved changes keep their mode.
-  private _reopenedReadOnly(saved: boolean): boolean {
-    return saved || this._accessor.preferences.getAll().defaultOpenMode === 'read'
+  private _reopenedReadOnly(pathname: string, saved: boolean): boolean {
+    return saved || (!hasConfigExtension(pathname) && this._accessor.preferences.getAll().defaultOpenMode === 'read')
   }
 
   private _loadMarkdown(pathname: string): ReturnType<typeof loadMarkdownFile> {
@@ -257,8 +258,8 @@ export class SessionHost {
       content: raw.isPendingCreation
         ? { kind: 'empty' }
         : { kind: 'disk', baseline: raw.rawBaseline },
-      readOnly: hasConfigExtension(raw.pathname) ||
-        (options.readOnly ?? (!raw.isPendingCreation && preferences.defaultOpenMode === 'read')),
+      readOnly: options.readOnly ??
+        (!hasConfigExtension(raw.pathname) && !raw.isPendingCreation && preferences.defaultOpenMode === 'read'),
       saveFormat: {
         encoding: { encoding: raw.encoding.encoding, isBom: !!raw.encoding.isBom },
         lineEnding: raw.lineEnding,
@@ -390,7 +391,7 @@ export class SessionHost {
         plan.files.map((file) => file.location.path),
         [],
         Object.fromEntries(
-          plan.files.map((file) => [file.location.path, { readOnly: this._reopenedReadOnly(file.readOnly) }])
+          plan.files.map((file) => [file.location.path, { readOnly: this._reopenedReadOnly(file.location.path, file.readOnly) }])
         )
       )
       prepared.rememberPaths = []
@@ -464,7 +465,7 @@ export class SessionHost {
         try {
           const loaded = await this._readDocument(
             document.resource.location.path,
-            { readOnly: this._reopenedReadOnly(document.readOnly) },
+            { readOnly: this._reopenedReadOnly(document.resource.location.path, document.readOnly) },
             document.id
           )
           loaded.document.view = document.view
@@ -720,7 +721,7 @@ export class SessionHost {
     for (const document of prepared.snapshot.documents) {
       if (document.resource.kind !== 'file') continue
       const readOnly = readOnlyOverrides.get(document.resource.location.key)
-      if (readOnly !== undefined && !hasConfigExtension(document.resource.location.path)) document.readOnly = readOnly
+      if (readOnly !== undefined) document.readOnly = readOnly
     }
     for (const pathname of files) {
       try {
@@ -867,6 +868,34 @@ export class SessionHost {
     return result
   }
 
+  async configurationDraft(sender: WebContents, pathname: string): Promise<string | undefined> {
+    const id = this._findEditor(sender)?.sessionStateId
+    if (!id || !hasConfigExtension(pathname)) return
+    const key = createFileLocation(pathname).key
+    const opened = this._owner().getWindow(id)?.documents.find(document =>
+      document.resource.kind === 'file' && document.resource.location.key === key)
+    if (!opened) return
+    const checkpoint = await this._requestCheckpoint(id)
+    const draft = checkpoint.documents.find(document => document.id === opened.id && document.content.kind === 'recovery')
+    if (draft) return this._owner().getDocumentText(draft.id)
+  }
+
+  private _revealConfigKey(id: string, pathname: string, markdown: string, options: FileOpenOptions): boolean {
+    if (!options.configAnchor) return true
+    try {
+      const { start, end } = selectStructuredValue(pathname, options.configAnchor, markdown)
+      options.configKey = { start, end }
+      return true
+    } catch {
+      this._native(id).webContents.send('mt::show-notification', {
+        type: 'error',
+        title: t('linkPreview.unresolved'),
+        message: path.basename(pathname) + '#' + options.configAnchor
+      })
+      return false
+    }
+  }
+
   openFile(
     editor: EditorWindow,
     pathname: string,
@@ -896,16 +925,22 @@ export class SessionHost {
         const openedPath = existing.resource.kind === 'file' ? existing.resource.location.path : pathname
         // A link can arrive before the file watcher delivers the edit that shifted its key.
         if (options.fromLink && hasConfigExtension(openedPath)) {
-          const data = await this._loadMarkdown(openedPath)
-          const baseline = existing.content.kind === 'disk' && existing.content.baseline
-          if (!baseline || !baseline.exists || !data.rawBaseline.exists || baseline.rawSha256 !== data.rawBaseline.rawSha256) {
-            await this._refreshDocument(id, data)
+          if (existing.content.kind === 'recovery') {
+            if (!this._revealConfigKey(id, openedPath, this._owner().getDocumentText(existing.id), options)) return
+          } else {
+            const data = await this._loadMarkdown(openedPath)
+            if (!this._revealConfigKey(id, openedPath, data.markdown, options)) return
+            const baseline = existing.content.kind === 'disk' && existing.content.baseline
+            if (!baseline || !baseline.exists || !data.rawBaseline.exists || baseline.rawSha256 !== data.rawBaseline.rawSha256) {
+              await this._refreshDocument(id, data)
+            }
           }
         }
         this._native(id).webContents.send('mt::switch-tab-by-file_path', openedPath, options)
         return
       }
       const loaded = await this._readDocument(pathname, options)
+      if (!this._revealConfigKey(id, pathname, loaded.content.markdown, options)) return
       if (obsolete()) return
       await this._requestCheckpoint(id)
       if (obsolete()) return
@@ -1247,8 +1282,8 @@ export class SessionHost {
     const document = this._owner()
       .getWindow(windowId)
       ?.documents.find((document) => document.id === documentId)
-    if (!document || (document.readOnly && !allowReadOnly) ||
-      (document.resource.kind === 'file' && hasConfigExtension(document.resource.location.path))) return { status: 'failed' }
+    if (!document || (document.readOnly && (!allowReadOnly ||
+      (document.resource.kind === 'file' && hasConfigExtension(document.resource.location.path))))) return { status: 'failed' }
     let previousPath = ''
     let savedMarkdown = ''
     let savedFormat = document.saveFormat
@@ -1271,7 +1306,7 @@ export class SessionHost {
           })
           if (choice.canceled || !choice.filePath) return null
           destination = choice.filePath
-          if (hasConfigExtension(destination)) throw new ConfigFileError()
+          if (hasConfigExtension(destination) !== hasConfigExtension(previousPath)) throw new DocumentFormatChangeError()
         } else {
           const current = await this._diskBaseline(destination)
           const baseline = capture.baseline
@@ -1293,7 +1328,11 @@ export class SessionHost {
           }
         }
         const written = await documentWrites.write(sender.id, documentId, epoch, async() => {
-          await writeMarkdownFile(destination, capture.markdown, capture.snapshot.saveFormat)
+          if (hasConfigExtension(previousPath)) {
+            await writeConfigurationFile(destination, capture.markdown, capture.snapshot.saveFormat, previousPath)
+          } else {
+            await writeMarkdownFile(destination, capture.markdown, capture.snapshot.saveFormat)
+          }
           return true
         })
         if (!written) throw new Error('Document became read-only before the save completed')
@@ -1345,7 +1384,7 @@ export class SessionHost {
         documentId,
         error instanceof Error ? error.message : String(error)
       )
-      if (!(error instanceof ConfigFileError)) this.report(error, windowId)
+      if (!(error instanceof DocumentFormatChangeError)) this.report(error, windowId)
       return { status: 'failed' }
     } finally {
       if (allowReadOnly && document.readOnly) {
@@ -1414,7 +1453,7 @@ export class SessionHost {
         }) ?? []
     if (affected.some(({ document, destination }) => document.resource.kind === 'file' &&
       hasConfigExtension(document.resource.location.path) !== hasConfigExtension(destination))) {
-      throw new ConfigFileError()
+      throw new DocumentFormatChangeError()
     }
     if (!affected.length) {
       await move()
@@ -1551,7 +1590,7 @@ export class SessionHost {
         ...statuses,
         { documentId: document.id, diskMissing: true, diskConflict: false }
       ])
-      if (hasConfigExtension(payload.change.pathname)) return
+      if (document.readOnly && hasConfigExtension(payload.change.pathname)) return
       const result = await this._owner().observeDisk(windowId, document.id, null)
       if (result.status !== 'persisted')
         this.report(new Error('Deleted file recovery was not persisted'), windowId)
@@ -1625,7 +1664,7 @@ export class SessionHost {
   }
 
   report(error: unknown, windowId?: string): void {
-    if (error instanceof ConfigFileError && windowId) {
+    if (error instanceof DocumentFormatChangeError && windowId) {
       this._native(windowId).webContents.send('mt::show-notification', {
         title: t('readingMode.title'), type: 'error', message: error.message
       })

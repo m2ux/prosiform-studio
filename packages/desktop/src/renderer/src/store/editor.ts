@@ -1,4 +1,5 @@
 import { linkWriter } from '@shared/types/linkPreview'
+import { clearConfigurationHistory, configurationView, recordConfigurationEdit, replayConfigurationEdit, type ConfigurationMode } from '@/services/configurationTabs'
 import { hasConfigExtension } from '@shared/markdownExtensions'
 import equal from 'deep-equal'
 import { adjustTrailingNewlines } from '@/util/markdown'
@@ -115,6 +116,7 @@ interface AutoSavePayload {
 }
 
 interface ContentChangePayload {
+  configuration?: boolean
   id: string
   markdown: string
   wordCount?: IFileState['wordCount']
@@ -285,14 +287,14 @@ export const useEditorStore = defineStore('editor', {
     },
 
     LISTEN_FOR_READING_MODE(): void {
-      window.electron.ipcRenderer.on('mt::toggle-read-only', () => {
-        if (this.currentFile)
-          void this.SET_READ_ONLY(this.currentFile.id, !this.currentFile.readOnly)
-      })
-      bus.on('toggle-read-only', () => {
-        if (this.currentFile)
-          void this.SET_READ_ONLY(this.currentFile.id, !this.currentFile.readOnly)
-      })
+      const toggle = () => {
+        const file = this.currentFile
+        if (!file) return
+        if (hasConfigExtension(file.pathname)) this.SET_CONFIGURATION_MODE('preview')
+        else void this.SET_READ_ONLY(file.id, !file.readOnly)
+      }
+      window.electron.ipcRenderer.on('mt::toggle-read-only', toggle)
+      bus.on('toggle-read-only', toggle)
     },
 
     SET_SELECTION_WORD_COUNT(wordCount: FileWordCount | null): void {
@@ -424,6 +426,7 @@ export const useEditorStore = defineStore('editor', {
         tab.history.stack.pop()
       }
 
+      if (hasConfigExtension(tab.pathname)) clearConfigurationHistory(tab)
       Object.assign(tab, newFileState)
       tab.configKey = undefined
       tab.acceptedDiskSha256 = data.rawBaseline?.rawSha256
@@ -578,13 +581,40 @@ export const useEditorStore = defineStore('editor', {
     // written file (#3803), the way tab switching already guards (#2938). Safe
     // no-op when nothing is pending.
     flushActiveEditor(): void {
-      bus.emit('flush-active-editor')
+      if (!hasConfigExtension(this.currentFile?.pathname)) bus.emit('flush-active-editor')
+    },
+
+    SET_CONFIGURATION_MODE(mode: ConfigurationMode): void {
+      const file = this.currentFile
+      if (!file || !hasConfigExtension(file.pathname) || (file.readOnly && mode === 'wysiwyg')) return
+      const view = configurationView(file)
+      if (view.mode !== mode && view.finishEdit?.() !== false) view.mode = mode
+    },
+
+    finishConfigurationEdit(file: IFileState | null = null): boolean {
+      file ??= this.currentFile
+      return !file || !hasConfigExtension(file.pathname) || configurationView(file).finishEdit?.() !== false
+    },
+
+    EDIT_CONFIGURATION(file: IFileState, markdown: string): void {
+      if (file.readOnly || file.markdown === markdown) return
+      recordConfigurationEdit(file, markdown)
+      file.configKey = undefined
+      this.LISTEN_FOR_CONTENT_CHANGE({ id: file.id, markdown, configuration: true })
+    },
+
+    REPLAY_CONFIGURATION(file: IFileState, redo: boolean): void {
+      if (file.readOnly || !this.finishConfigurationEdit(file)) return
+      const markdown = replayConfigurationEdit(file, redo)
+      if (markdown === undefined) return
+      file.configKey = undefined
+      this.LISTEN_FOR_CONTENT_CHANGE({ id: file.id, markdown, configuration: true })
     },
 
     FILE_SAVE({ waitForResult = false } = {}): Promise<SaveDocumentResult> | void {
       if (!this.currentFile || this.currentFile.readOnly || this.currentFile.modeChanging) return
       const session = getSessionActions()
-      if (!session) return
+      if (!session || !this.finishConfigurationEdit()) return
       this.flushActiveEditor()
       const result = session.save(this.currentFile.id)
       if (waitForResult) return result
@@ -603,7 +633,7 @@ export const useEditorStore = defineStore('editor', {
     FILE_SAVE_AS(): void {
       if (!this.currentFile || this.currentFile.readOnly || this.currentFile.modeChanging) return
       const session = getSessionActions()
-      if (!session) return
+      if (!session || !this.finishConfigurationEdit()) return
       this.flushActiveEditor()
       void session.save(this.currentFile.id, true).catch(console.error)
     },
@@ -1111,11 +1141,10 @@ export const useEditorStore = defineStore('editor', {
     },
 
     SET_SAVE_STATUS_WHEN_REMOVE({ pathname }: { pathname: string }): void {
-      if (hasConfigExtension(pathname)) return
       let didUpdateSaveStatus = false
       this.tabs.forEach((f) => {
         if (f.pathname === pathname) {
-          f.isSaved = false
+          if (!f.readOnly) f.isSaved = false
           didUpdateSaveStatus = true
         }
       })
@@ -1177,7 +1206,8 @@ export const useEditorStore = defineStore('editor', {
       muyaIndexCursor,
       history,
       toc,
-      blocks
+      blocks,
+      configuration = false
     }: ContentChangePayload): void {
       const preferencesStore = usePreferencesStore()
       const { autoSave } = preferencesStore
@@ -1196,7 +1226,8 @@ export const useEditorStore = defineStore('editor', {
 
       const { pathname, markdown: oldMarkdown, trimTrailingNewline } = tab
 
-      markdown = adjustTrailingNewlines(markdown, trimTrailingNewline)
+      if (hasConfigExtension(pathname) !== configuration) return
+      if (!configuration) markdown = adjustTrailingNewlines(markdown, trimTrailingNewline)
       tab.markdown = markdown
 
       if (wordCount) tab.wordCount = wordCount

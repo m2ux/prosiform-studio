@@ -119,7 +119,13 @@ Resting on a link to a web page shows a card with the site's icon and name and a
 
 ### Configuration files
 
-Open a `.json`, `.yaml`, `.yml`, or `.toml` file from the file pane, **Open File**, or a local link to view its highlighted source in a read-only tab. Close the tab before changing a file between Markdown and a configuration format. In a whole-file preview, hover over a path to preview its target relative to the configuration file. Web addresses use the same preview settings as Markdown links.
+Open a `.json`, `.yaml`, `.yml`, or `.toml` file from the file pane, **Open File**, or a local link. Use the mode icons in the title bar or **View → Configuration Modes**.
+
+- **Preview** opens by default and groups the data into collapsible sections, lists and tables.
+- **WYSIWYG** uses the same layout. Click a value to edit it in place. Enter applies a single-line edit and Escape cancels. Use Ctrl+Enter (⌘+Enter on macOS) to apply a multiline edit.
+- **Edit** shows highlighted source with a folding gutter. Use it to change keys, value types or the document’s structure. An explicitly read-only tab allows source inspection with editing disabled.
+
+Use the normal save and undo commands for the same draft in every mode. Close a tab before changing its filename between Markdown and a configuration format. In a whole-file link preview, hover over a path to preview its target relative to the configuration file. Web addresses use the same preview settings as Markdown links.
 
 A Structured Keys link such as `[Review cap](policy.yaml#/review/cap)` selects a value in a `.yaml` or `.json` file. Hover to see the value as JSON, including quotes around strings. Click in Reading Mode or Ctrl-click (⌘-click on macOS) while editing to reveal the key. Each step names an exact mapping key. Use `~1` for a slash and `~0` for a tilde. Wrap a destination containing spaces in angle brackets, as in `[Review cap](<my policy.yaml#/review/cap>)`.
 
