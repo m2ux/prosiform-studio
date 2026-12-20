@@ -325,9 +325,12 @@ const paneArea = (pane: number): Record<string, string> | undefined =>
   cursor: row-resize;
 }
 .pane-divider:hover,
-.pane-divider:focus-visible,
 .pane-divider.is-dragging {
-  background: var(--themeColor);
+  background: var(--editorColor30);
+}
+.pane-divider:focus-visible {
+  outline: 2px solid var(--focusColor);
+  outline-offset: -2px;
 }
 .document-pane {
   position: relative;
