@@ -91,5 +91,6 @@ Extend the existing configuration and preset desktop scenarios. Include escaped 
 
 | Resource | Link |
 | --- | --- |
+| Feature | [Studio #118](https://github.com/m2ux/prosiform-studio/issues/118) |
 | View-only foundation | [Studio #115](https://github.com/m2ux/prosiform-studio/issues/115) |
 | Implementation baseline | [PR #116](https://github.com/m2ux/prosiform-studio/pull/116) |
