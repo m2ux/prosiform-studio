@@ -3,8 +3,8 @@
 [Hotfix #117](https://github.com/m2ux/prosiform-studio/issues/117) · `f17-document-panes` → `develop`
 
 - [x] Verify the target, scope, and board hold.
-- [ ] Add the document-grid dividers and run focused Electron and renderer checks.
-- [ ] Publish and verify the pull request and its review evidence.
+- [x] Add the document-grid dividers and run focused Electron and renderer checks.
+- [x] Publish [PR #119](https://github.com/m2ux/prosiform-studio/pull/119) and verify its [review evidence](agent-review.json).
 - [ ] Verify protected merge, issue closure, and board status.
 
 The document grid owns the column and row proportions for the current editor view. A divider uses pointer capture to resize its axis and reserves a minimum share for each side. Resizing leaves pane slots and tab state in the pane store. The separator follows the existing keyboard resize pattern for desktop panels.
