@@ -115,9 +115,15 @@ Rest on a link inside a pane to open another pane beside it, so you can follow a
 
 Links to folders show their immediate contents, up to 200 entries. Hover over a subfolder or text file in the list to open its preview.
 
-In a JSON, YAML, or TOML preview, hover over a value that names a local text file or folder to preview it. Relative paths start from the folder containing the config file. HTTP and HTTPS URLs use the same web previews and whitelist as Markdown links.
-
 Resting on a link to a web page shows a card with the site's icon and name and an **Open** button that opens the page in your browser. Preview panes and cards replace native link tooltips. Reading Mode shows a target tooltip for links without a preview. Linked nodes in Mermaid diagrams underline their label while the pointer is over them.
+
+### Configuration files
+
+Open a `.json`, `.yaml`, `.yml`, or `.toml` file from the file pane, **Open File**, or a local link to view its highlighted source in a read-only tab. In a whole-file preview, hover over a path to preview its target relative to the configuration file. Web addresses use the same preview settings as Markdown links.
+
+A Structured Keys link such as `[Review cap](policy.yaml#/review/cap)` selects a value in a `.yaml` or `.json` file. Hover to see the value as JSON, including quotes around strings. Click in Reading Mode or Ctrl-click (⌘-click on macOS) while editing to reveal the key. Each step names an exact mapping key. Use `~1` for a slash and `~0` for a tilde.
+
+Studio follows the substitutions recorded by the latest successful bundle generation in that window. For a link outside that selection, Studio checks the document’s default substitution pairs. An unresolved pointer or missing key gives an error.
 
 ### Document statistics
 

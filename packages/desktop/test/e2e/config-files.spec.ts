@@ -1,0 +1,135 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+import { expectNoRendererErrors, launchElectron, waitForEditor } from './helpers'
+
+const configs = {
+  'caps.json': '{"review": {"cap": "7", "flags": [true, null]}, "other": 5}\n',
+  'policy.yaml': '# Policy\n'.repeat(100) + 'review:\n  cap: 7\nother: 5\n',
+  'sample.yml': 'name: sample\n',
+  'studio.toml': '[studio]\nname = "sample"\n'
+}
+const names = Object.keys(configs) as (keyof typeof configs)[]
+const pointers = [
+  ['Number', 'policy.yaml#/review/cap', '7', 'cap'],
+  ['String', 'caps.json#/review/cap', '"7"', '"cap"'],
+  ['Sequence', 'caps.json#/review/flags', '[true,null]', '"flags"'],
+  ['Mapping', 'policy.yaml#/review', '{"cap":7}', 'review']
+]
+const broken = ['absent.yaml#/cap', 'policy.yaml#/missing', 'caps.json#/bad~2key']
+
+function writeDocs(): string {
+  const dir = test.info().outputPath('config')
+  fs.mkdirSync(dir, { recursive: true })
+  for (const name of names) fs.writeFileSync(path.join(dir, name), configs[name])
+  fs.writeFileSync(path.join(dir, 'index.md'), [
+    '# Index',
+    ...pointers.map(([label, target]) => '[' + label + '](' + target + ')'),
+    ...names.map(name => '[' + name + '](' + name + ')'),
+    ...broken.map((target, index) => '[Broken' + index + '](' + target + ')')
+  ].join('\n\n'))
+  return dir
+}
+
+const link = (page: Page, label: string) => page.locator('.editor-component .mu-link').filter({ hasText: label })
+
+async function expectSource(page: Page, name: keyof typeof configs): Promise<void> {
+  const language = name === 'sample.yml' ? 'yaml' : name.split('.')[1]
+  const tab = page.locator('.tabs-container > li.active')
+  await expect(tab).toHaveText(name)
+  await expect(tab.locator('.reading-lock')).toBeVisible()
+  const code = page.locator('.config-source code.language-' + language)
+  await expect(code).toHaveJSProperty('textContent', configs[name])
+  await expect(code.locator(language === 'yaml' ? '.token.key' : '.token.property').first()).toBeVisible()
+  expect(await code.evaluate(element => (element as HTMLElement).isContentEditable)).toBe(false)
+}
+
+for (const mode of ['edit', 'read']) {
+  test('configuration links preview typed values and reveal their keys in ' + mode + ' mode', async() => {
+    test.setTimeout(60000)
+    const dir = writeDocs()
+    const { app, page } = await launchElectron([path.join(dir, 'index.md')], {
+      preferences: { language: 'en', defaultOpenMode: mode },
+      windowLayout: { showTabBar: true },
+      suppressErrorDialog: true
+    })
+    const preview = page.locator('.link-preview').first()
+    const click = (label: string) => link(page, label).click({ modifiers: mode === 'read' ? [] : ['ControlOrMeta'] })
+    const back = () => page.locator('.tabs-container > li').filter({ hasText: 'index.md' }).click()
+    try {
+      await waitForEditor(page)
+      for (const [label, target, value, key] of pointers) {
+        await link(page, label).hover()
+        await expect(preview.locator('.link-preview-target')).toContainText(target)
+        const text = await preview.locator('.link-preview-text').textContent()
+        expect(JSON.parse(text ?? '')).toEqual(JSON.parse(value))
+        await click(label)
+        await expectSource(page, target.split('#')[0] as keyof typeof configs)
+        const mark = page.locator('.config-source mark')
+        await expect(mark).toHaveText(key)
+        await expect(mark).toBeInViewport()
+        await back()
+      }
+      for (const name of names) {
+        await link(page, name).hover()
+        await expect(preview.locator('.link-preview-text')).toHaveJSProperty('textContent', configs[name])
+        await click(name)
+        await expectSource(page, name)
+        await expect(page.locator('.config-source mark')).toHaveCount(0)
+        await back()
+      }
+      for (const [index, target] of broken.entries()) {
+        const label = 'Broken' + index
+        await link(page, label).hover()
+        await expect(preview.locator('.link-preview-target')).toContainText(target)
+        await expect(preview.locator('.link-preview-note')).toBeVisible()
+        await expect(preview.locator('.link-preview-text')).toHaveCount(0)
+        await click(label)
+        const error = page.locator('.el-notification.mt-error')
+        await expect(error).toBeVisible()
+        await expect(page.locator('.tabs-container > li.active')).toHaveText('index.md')
+        await error.locator('.el-notification__closeBtn').click()
+        await expect(error).toHaveCount(0)
+      }
+      await expectNoRendererErrors(app)
+    } finally {
+      await app.close()
+    }
+  })
+}
+
+for (const from of ['The file pane', 'Open File']) {
+  test(from + ' opens highlighted, view-only configuration tabs', async() => {
+    const dir = writeDocs()
+    fs.writeFileSync(path.join(dir, 'excluded.json'), '{}')
+    fs.writeFileSync(path.join(dir, 'ignored.bin'), '')
+    const { app, page } = await launchElectron([dir], {
+      preferences: { language: 'en', fileSortBy: 'title', treePathExcludePatterns: ['excluded.json'] },
+      windowLayout: { showSideBar: true, showTabBar: true },
+      suppressErrorDialog: true
+    })
+    try {
+      const tree = page.locator('.project-tree .side-bar-file')
+      await expect(tree).toHaveText([...names, 'index.md'].sort())
+      for (const name of names) {
+        if (from === 'The file pane') {
+          await tree.filter({ hasText: name }).click()
+        } else {
+          await app.evaluate(({ dialog }, file) => {
+            dialog.showOpenDialog = async(target: Electron.BaseWindow | Electron.OpenDialogOptions, options?: Electron.OpenDialogOptions) => {
+              const settings = options ?? target as Electron.OpenDialogOptions
+              const extensions = settings.filters?.flatMap(filter => filter.extensions) ?? []
+              const allowed = extensions.includes(file.slice(file.lastIndexOf('.') + 1))
+              return { canceled: !allowed, filePaths: allowed ? [file] : [] }
+            }
+          }, path.join(dir, name))
+          await page.evaluate(() => window.electron.ipcRenderer.send('mt::cmd-open-file'))
+        }
+        await expectSource(page, name)
+      }
+      await expectNoRendererErrors(app)
+    } finally {
+      await app.close()
+    }
+  })
+}
