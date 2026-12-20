@@ -15,3 +15,7 @@ The focused pane-store suite passed all 38 tests. The full desktop suite reporte
 ## Build and static checks
 
 The production desktop build, typecheck, and diff whitespace check passed. Targeted ESLint reported zero errors and three existing warnings in the two touched files.
+
+## Divider hover polish
+
+Revision `f98c689b8ff946da0fa256b32367a36790953dcf` uses the editor's neutral foreground shade for hover and drag, with an inset focus outline for keyboard navigation. On private Xvfb, the divider resize scenario passed and both divider axes showed the neutral hover and keyboard outline in the light and dark themes. The production build, targeted ESLint, and diff check passed.
