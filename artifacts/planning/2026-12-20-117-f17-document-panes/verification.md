@@ -19,3 +19,7 @@ The production desktop build, typecheck, and diff whitespace check passed. Targe
 ## Divider hover polish
 
 Revision `f98c689b8ff946da0fa256b32367a36790953dcf` uses the editor's neutral foreground shade for hover and drag, with an inset focus outline for keyboard navigation. On private Xvfb, the divider resize scenario passed and both divider axes showed the neutral hover and keyboard outline in the light and dark themes. The production build, targeted ESLint, and diff check passed.
+
+## Divider line appearance
+
+Revision `a13956cb1973bf85c0f4ae4b66260924f09c430b` draws a one-pixel divider within a transparent six-pixel grab area. Hover and drag change the line's shade and leave the grab area transparent. On private Xvfb, both orientations passed the line, hover and keyboard focus assertions in the light and dark themes, and the divider resize scenario passed. The production build, targeted ESLint and diff check passed.
