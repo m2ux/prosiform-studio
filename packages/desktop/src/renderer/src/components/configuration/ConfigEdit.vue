@@ -2,6 +2,7 @@
   <div
     ref="host"
     class="config-edit"
+    :data-format="format"
   />
 </template>
 
@@ -229,12 +230,33 @@ watch([fontSize, codeFontFamily], () => editor?.refresh(), { flush: 'post' })
 }
 
 .config-edit :deep(.CodeMirror) {
+  --config-key: #91ceff;
+  --config-keyword: #f6a9cd;
   height: 100%;
   color: var(--editorColor);
   background: transparent;
   font-family: v-bind(codeFontFamily);
   font-size: v-bind(fontSize);
   line-height: 1.6;
+}
+
+.config-edit :deep(.cm-s-default) {
+  --config-key: #125b9a;
+  --config-keyword: #83358f;
+}
+
+.config-edit :deep(.cm-atom),
+.config-edit :deep(.cm-keyword) {
+  color: var(--config-keyword);
+}
+
+.config-edit :deep(.cm-property),
+.config-edit[data-format='yaml'] :deep(.cm-atom) {
+  color: var(--config-key);
+}
+
+.config-edit :deep(.cm-comment) {
+  color: var(--editorColor60);
 }
 
 .config-edit :deep(.CodeMirror-lines) {
