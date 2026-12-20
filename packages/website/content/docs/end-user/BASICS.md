@@ -119,11 +119,11 @@ Resting on a link to a web page shows a card with the site's icon and name and a
 
 ### Configuration files
 
-Open a `.json`, `.yaml`, `.yml`, or `.toml` file from the file pane, **Open File**, or a local link to view its highlighted source in a read-only tab. In a whole-file preview, hover over a path to preview its target relative to the configuration file. Web addresses use the same preview settings as Markdown links.
+Open a `.json`, `.yaml`, `.yml`, or `.toml` file from the file pane, **Open File**, or a local link to view its highlighted source in a read-only tab. Close the tab before changing a file between Markdown and a configuration format. In a whole-file preview, hover over a path to preview its target relative to the configuration file. Web addresses use the same preview settings as Markdown links.
 
-A Structured Keys link such as `[Review cap](policy.yaml#/review/cap)` selects a value in a `.yaml` or `.json` file. Hover to see the value as JSON, including quotes around strings. Click in Reading Mode or Ctrl-click (⌘-click on macOS) while editing to reveal the key. Each step names an exact mapping key. Use `~1` for a slash and `~0` for a tilde.
+A Structured Keys link such as `[Review cap](policy.yaml#/review/cap)` selects a value in a `.yaml` or `.json` file. Hover to see the value as JSON, including quotes around strings. Click in Reading Mode or Ctrl-click (⌘-click on macOS) while editing to reveal the key. Each step names an exact mapping key. Use `~1` for a slash and `~0` for a tilde. Wrap a destination containing spaces in angle brackets, as in `[Review cap](<my policy.yaml#/review/cap>)`.
 
-Studio follows the substitutions recorded by the latest successful bundle generation in that window. For a link outside that selection, Studio checks the document’s default substitution pairs. An unresolved pointer or missing key gives an error.
+Studio follows the substitutions recorded by the latest successful bundle generation in that window. For a link outside that selection, Studio checks the document’s default substitution pairs. If the default preset declares `data.files`, it must list both the requested file and its replacement. An unresolved pointer or missing key gives an error.
 
 ### Document statistics
 

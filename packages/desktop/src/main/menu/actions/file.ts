@@ -12,7 +12,7 @@ import {
   type WebContents
 } from 'electron'
 import log from 'electron-log'
-import type { LinkWriter } from '@shared/types/linkPreview'
+import { localLinkDestination, type LinkWriter } from '@shared/types/linkPreview'
 import { isStructuredLink } from '../../filesystem/structured'
 import { linkContext } from '../../bundles/selections'
 import { resolveLinkPreview } from '../../ipc/linkPreview'
@@ -383,16 +383,18 @@ ipcMain.on('mt::format-link-click', async(e, { data, dirname, readOnly, pane, so
 
   const rawUrl = data.href || data.text!
   const urlCandidate = rawUrl.replace(/^<(.+)>$/, '$1') // Replace any <> CommonMark #489
-  if (urlCandidate === rawUrl) {
-    if (/\s/.test(rawUrl)) {
-      win.webContents.send('mt::show-notification', {
-        title: 'Links cannot contain spaces',
-        type: 'error',
-        message:
-          'Either URI encode: <code>My%20Link.md</code> <br> or wrap it in brackets: <br> <code><./My Link.md></code>. <br> See CommonMark #488 for details.'
-      })
-      return
-    }
+  // Muya removes angle brackets from parsed destinations, including filenames with spaces.
+  const local = localLinkDestination(rawUrl)
+  const resolved = local ? resolveLocalLinkTarget(local, dirname ?? '') : undefined
+  const config = resolved && (hasConfigExtension(resolved.pathname) || isStructuredLink(urlCandidate))
+  if (urlCandidate === rawUrl && /\s/.test(rawUrl) && !(data.href && config)) {
+    win.webContents.send('mt::show-notification', {
+      title: 'Links cannot contain spaces',
+      type: 'error',
+      message:
+        'Either URI encode: <code>My%20Link.md</code> <br> or wrap it in brackets: <br> <code><./My Link.md></code>. <br> See CommonMark #488 for details.'
+    })
+    return
   }
 
   if (URL_REG.test(urlCandidate)) {
@@ -402,8 +404,8 @@ ipcMain.on('mt::format-link-click', async(e, { data, dirname, readOnly, pane, so
     return
   }
 
-  const { pathname, anchor } = resolveLocalLinkTarget(urlCandidate, dirname ?? '')
-  if (hasConfigExtension(pathname) || isStructuredLink(urlCandidate)) {
+  const { pathname, anchor } = resolved ?? resolveLocalLinkTarget(urlCandidate, dirname ?? '')
+  if (config) {
     const result = await resolveLinkPreview(urlCandidate, dirname ?? '', 'link', linkContext(e.sender, source))
     if (win.isDestroyed()) return
     if (result.kind !== 'text' || !hasConfigExtension(normalizeAndResolvePath(result.pathname))) {

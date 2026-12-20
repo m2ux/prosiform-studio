@@ -6,6 +6,7 @@ import { expectNoRendererErrors, launchElectron, sendIpcToRenderer, waitForEdito
 const configs = {
   'caps.json': '{"review": {"cap": "7", "flags": [true, null]}, "other": 5}\n',
   'policy.yaml': '# Policy\n'.repeat(100) + 'review:\n  cap: 7\nother: 5\n',
+  'file with spaces.json': '{"limit":3}\n',
   'sample.yml': 'name: sample\n',
   'studio.toml': '[studio]\nname = "sample"\n'
 }
@@ -14,9 +15,12 @@ const pointers = [
   ['Number', 'policy.yaml#/review/cap', '7', 'cap'],
   ['String', 'caps.json#/review/cap', '"7"', '"cap"'],
   ['Sequence', 'caps.json#/review/flags', '[true,null]', '"flags"'],
+  ['Spaced', 'file with spaces.json#/limit', '3', '"limit"'],
   ['Mapping', 'policy.yaml#/review', '{"cap":7}', 'review']
 ]
 const broken = ['absent.yaml#/cap', 'policy.yaml#/missing', 'caps.json#/bad~2key']
+
+const destination = (href: string) => href.includes(' ') ? '<' + href + '>' : href
 
 function writeDocs(): string {
   const dir = test.info().outputPath('config')
@@ -24,8 +28,8 @@ function writeDocs(): string {
   for (const name of names) fs.writeFileSync(path.join(dir, name), configs[name])
   fs.writeFileSync(path.join(dir, 'index.md'), [
     '# Index',
-    ...pointers.map(([label, target]) => '[' + label + '](' + target + ')'),
-    ...names.map(name => '[' + name + '](' + name + ')'),
+    ...pointers.map(([label, target]) => '[' + label + '](' + destination(target) + ')'),
+    ...names.map(name => '[' + name + '](' + destination(name) + ')'),
     ...broken.map((target, index) => '[Broken' + index + '](' + target + ')')
   ].join('\n\n'))
   return dir
