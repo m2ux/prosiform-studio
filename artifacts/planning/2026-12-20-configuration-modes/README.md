@@ -94,3 +94,13 @@ Extend the existing configuration and preset desktop scenarios. Include escaped 
 | Feature | [Studio #118](https://github.com/m2ux/prosiform-studio/issues/118) |
 | View-only foundation | [Studio #115](https://github.com/m2ux/prosiform-studio/issues/115) |
 | Implementation baseline | [PR #116](https://github.com/m2ux/prosiform-studio/pull/116) |
+
+## Delivery verification
+
+[PR #120](https://github.com/m2ux/prosiform-studio/pull/120) targets develop. The reviewed revision is [5f38594a1](https://github.com/m2ux/prosiform-studio/commit/5f38594a1182f334384ee6fc02d1f633537baea0).
+
+- The original title-bar icons switch modes. The labels in the illustrative mockup describe the modes.
+- The implemented layout uses distinct surfaces for nested objects, compact numbered lists and wider file paths. Literal-looking text retains a Text label. Ordinary text uses a visually quiet type label available to assistive technology.
+- The desktop unit suite passed 1,942 tests with two skipped. The 23 configuration and pane regression tests passed on a private display. Two additional visual checks exercised equivalent light and dark views and an inline numeric edit.
+- The build and typecheck passed. Lint reported 156 warnings and zero errors. All 915 translation keys were available in all 14 locales. Four website Markdown tests passed.
+- Hosted checks and the required PR approval remain pending.
