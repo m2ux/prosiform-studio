@@ -1086,6 +1086,7 @@
     "unsaved": "Le mode lecture est activé. Les modifications non enregistrées sont conservées et l’enregistrement automatique est suspendu.",
     "failed": "Impossible de changer le mode du document",
     "closeSave": "Passer en mode édition et enregistrer",
+    "configViewOnly": "Les fichiers de configuration sont en lecture seule.",
     "exportSource": "Choisissez une destination d’exportation différente du fichier source.",
     "unavailable": "Indisponible en mode lecture",
     "viewImage": "Afficher l’image",
@@ -1130,6 +1131,7 @@
     "githubCliUnavailable": "GitHub CLI n’a pas pu lire ce contenu. Connectez-vous avec gh auth login et vérifiez l’accès au dépôt.",
     "emptyFolder": "Dossier vide",
     "label": "Aperçu de {target}",
+    "unresolved": "Impossible de résoudre le lien",
     "fileNotFound": "Fichier introuvable",
     "sectionNotFound": "Section introuvable ; le fichier entier est affiché",
     "open": "Ouvrir"

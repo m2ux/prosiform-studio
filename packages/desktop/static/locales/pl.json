@@ -1086,6 +1086,7 @@
     "unsaved": "Tryb czytania jest włączony. Niezapisane zmiany są zachowane, a autozapis jest wstrzymany.",
     "failed": "Nie udało się przełączyć trybu dokumentu",
     "closeSave": "Przełącz na tryb edycji i zapisz",
+    "configViewOnly": "Pliki konfiguracyjne są tylko do odczytu.",
     "exportSource": "Wybierz miejsce eksportu inne niż plik źródłowy.",
     "unavailable": "Niedostępne w trybie czytania",
     "viewImage": "Pokaż obraz",
@@ -1130,6 +1131,7 @@
     "githubCliUnavailable": "GitHub CLI nie mógł odczytać tej zawartości. Zaloguj się poleceniem gh auth login i sprawdź dostęp do repozytorium.",
     "emptyFolder": "Pusty folder",
     "label": "Podgląd {target}",
+    "unresolved": "Nie można odnaleźć celu łącza",
     "fileNotFound": "Nie znaleziono pliku",
     "sectionNotFound": "Nie znaleziono sekcji; wyświetlany jest cały plik",
     "open": "Otwórz"

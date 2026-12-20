@@ -12,6 +12,11 @@ import {
   type WebContents
 } from 'electron'
 import log from 'electron-log'
+import { localLinkDestination, type LinkWriter } from '@shared/types/linkPreview'
+import { isStructuredLink } from '../../filesystem/structured'
+import { linkContext } from '../../bundles/selections'
+import { resolveLinkPreview } from '../../ipc/linkPreview'
+import { CONFIG_EXTENSIONS, hasConfigExtension } from '@shared/markdownExtensions'
 import { isDirectory, isFile } from 'common/filesystem'
 import {
   MARKDOWN_EXTENSIONS,
@@ -360,13 +365,14 @@ ipcMain.on('mt::cmd-add-folder', event => {
 })
 
 interface FormatLinkPayload {
+  source?: LinkWriter
   data: { href?: string; text?: string }
   dirname?: string
   readOnly?: boolean
   pane?: number
 }
 
-ipcMain.on('mt::format-link-click', async(e, { data, dirname, readOnly, pane }: FormatLinkPayload) => {
+ipcMain.on('mt::format-link-click', async(e, { data, dirname, readOnly, pane, source }: FormatLinkPayload) => {
   if (!data || (!data.href && !data.text)) {
     return
   }
@@ -377,16 +383,18 @@ ipcMain.on('mt::format-link-click', async(e, { data, dirname, readOnly, pane }: 
 
   const rawUrl = data.href || data.text!
   const urlCandidate = rawUrl.replace(/^<(.+)>$/, '$1') // Replace any <> CommonMark #489
-  if (urlCandidate === rawUrl) {
-    if (/\s/.test(rawUrl)) {
-      win.webContents.send('mt::show-notification', {
-        title: 'Links cannot contain spaces',
-        type: 'error',
-        message:
-          'Either URI encode: <code>My%20Link.md</code> <br> or wrap it in brackets: <br> <code><./My Link.md></code>. <br> See CommonMark #488 for details.'
-      })
-      return
-    }
+  // Muya removes angle brackets from parsed destinations, including filenames with spaces.
+  const local = localLinkDestination(rawUrl)
+  const resolved = local ? resolveLocalLinkTarget(local, dirname ?? '') : undefined
+  const config = resolved && (hasConfigExtension(resolved.pathname) || isStructuredLink(urlCandidate))
+  if (urlCandidate === rawUrl && /\s/.test(rawUrl) && !(data.href && config)) {
+    win.webContents.send('mt::show-notification', {
+      title: 'Links cannot contain spaces',
+      type: 'error',
+      message:
+        'Either URI encode: <code>My%20Link.md</code> <br> or wrap it in brackets: <br> <code><./My Link.md></code>. <br> See CommonMark #488 for details.'
+    })
+    return
   }
 
   if (URL_REG.test(urlCandidate)) {
@@ -396,7 +404,23 @@ ipcMain.on('mt::format-link-click', async(e, { data, dirname, readOnly, pane }: 
     return
   }
 
-  const { pathname, anchor } = resolveLocalLinkTarget(urlCandidate, dirname ?? '')
+  const { pathname, anchor } = resolved ?? resolveLocalLinkTarget(urlCandidate, dirname ?? '')
+  if (config) {
+    const result = await resolveLinkPreview(urlCandidate, dirname ?? '', 'link', linkContext(e.sender, source))
+    if (win.isDestroyed()) return
+    if (result.kind !== 'text' || !hasConfigExtension(normalizeAndResolvePath(result.pathname))) {
+      win.webContents.send('mt::show-notification', {
+        title: t('linkPreview.unresolved'),
+        type: 'error',
+        message: encodeURI(urlCandidate)
+      })
+      return
+    }
+    openFileOrFolder(win, result.pathname, {
+      readOnly: true, fromLink: true, configKey: result.configKey, pane
+    })
+    return
+  }
   if (pathname) {
     if (isMarkdownFile(pathname)) {
       const innerWin = BrowserWindow.fromWebContents(e.sender)
@@ -512,8 +536,8 @@ export const openFile = async(win: BrowserWindow | null): Promise<void> => {
     properties: ['openFile', 'multiSelections'],
     filters: [
       {
-        name: 'Markdown document',
-        extensions: [...MARKDOWN_EXTENSIONS]
+        name: 'Markdown, JSON, YAML, TOML',
+        extensions: [...MARKDOWN_EXTENSIONS, ...CONFIG_EXTENSIONS]
       }
     ]
   })

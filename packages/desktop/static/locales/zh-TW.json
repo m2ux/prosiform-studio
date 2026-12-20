@@ -1086,6 +1086,7 @@
     "unsaved": "已進入閱讀模式，尚未儲存的變更已保留，自動儲存已暫停。",
     "failed": "無法切換文件模式",
     "closeSave": "切換至編輯模式並儲存",
+    "configViewOnly": "設定檔僅供檢視。",
     "exportSource": "請選擇與來源檔案不同的匯出位置。",
     "unavailable": "閱讀模式下無法使用",
     "viewImage": "檢視圖片",
@@ -1130,6 +1131,7 @@
     "githubCliUnavailable": "GitHub CLI 無法讀取此內容。請使用 gh auth login 登入並確認儲存庫的存取權限。",
     "emptyFolder": "空資料夾",
     "label": "{target} 的預覽",
+    "unresolved": "無法解析連結",
     "fileNotFound": "找不到檔案",
     "sectionNotFound": "找不到章節；顯示整個檔案",
     "open": "開啟"

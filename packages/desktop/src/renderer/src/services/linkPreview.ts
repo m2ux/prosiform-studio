@@ -1,7 +1,7 @@
 import { reactive } from 'vue'
 import DOMPurify from 'dompurify'
 import type { ILinkHover } from '@muyajs/core'
-import { isConfigFilePath, localLinkDestination, resolveWebPreviewLink, type FolderPreviewEntry, type LinkPreviewDestination, type WebPreview } from '@shared/types/linkPreview'
+import { linkWriter, isConfigFilePath, localLinkDestination, resolveWebPreviewLink, type FolderPreviewEntry, type LinkPreviewDestination, type WebPreview } from '@shared/types/linkPreview'
 
 /** How long the pointer rests on a link before its preview opens. */
 export const OPEN_DELAY_MS = 1000
@@ -206,7 +206,8 @@ const open = async(source: LinkPreviewSource, link: PreviewHover, kind: LinkPrev
       'mt::link-preview::resolve',
       link.href,
       dirnameOf(source.pathname),
-      kind
+      kind,
+      linkWriter(link.href, source.pathname, source.markdown)
     ).catch(() => ({ kind: 'unsupported' } as const))
     if (pendingLink !== link) return
     if (resolved.kind === 'missing' && link.element.classList.contains('mu-frontmatter-link')) return
@@ -217,6 +218,10 @@ const open = async(source: LinkPreviewSource, link: PreviewHover, kind: LinkPrev
     pane.status = resolved.kind
     pane.pathname = resolved.pathname
     if (resolved.kind === 'text') {
+      if (resolved.anchor) {
+        pane.anchor = resolved.anchor
+        pane.href = window.path.relative(dirnameOf(source.pathname), resolved.pathname) + '#' + resolved.anchor
+      }
       pane.content = resolved.content
       pane.truncated = resolved.truncated
     } else if (resolved.kind === 'folder') {

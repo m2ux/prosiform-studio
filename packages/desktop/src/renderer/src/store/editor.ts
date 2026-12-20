@@ -1,3 +1,5 @@
+import { linkWriter } from '@shared/types/linkPreview'
+import { hasConfigExtension } from '@shared/markdownExtensions'
 import equal from 'deep-equal'
 import { adjustTrailingNewlines } from '@/util/markdown'
 import { prepareReading, applyReadOnly } from '../services/documentMode'
@@ -73,6 +75,22 @@ interface FileChangePayload {
   }
 }
 
+/** Configuration source belongs to its viewer. The Markdown engines receive an empty document. */
+function showEditorDocument(file: IFileState, isReload = false): void {
+  const { id, markdown, pathname, cursor, muyaIndexCursor, history, scrollTop, blocks } = file
+  bus.emit('file-changed', {
+    id,
+    markdown: hasConfigExtension(pathname) ? '' : markdown,
+    cursor,
+    muyaIndexCursor,
+    renderCursor: true,
+    history,
+    scrollTop,
+    // A disk reload supplies fresh content and a single undo boundary.
+    ...(isReload ? { isReload: true } : { blocks })
+  })
+}
+
 interface FormatLinkClickPayload {
   // muya's getLinkInfo yields `href: null` when the rendered link carries no
   // usable href (e.g. an unsupported protocol stripped by sanitizeHyperlink).
@@ -80,6 +98,7 @@ interface FormatLinkClickPayload {
   dirname: string
   // Pane the link was clicked in; defaults to the focused pane holding the current file.
   sourcePane?: number
+  writer?: { pathname: string | null; markdown: string }
   // Read-only state of the document holding the link; defaults to the current file's.
   readOnly?: boolean
 }
@@ -214,7 +233,7 @@ export const useEditorStore = defineStore('editor', {
   actions: {
     async SET_READ_ONLY(tabId: string, value: boolean): Promise<void> {
       const tab = this.tabs.find((item) => item.id === tabId)
-      if (!tab || tab.modeChanging || tab.readOnly === value) return
+      if (!tab || tab.modeChanging || tab.readOnly === value || hasConfigExtension(tab.pathname)) return
       tab.modeChanging = true
       const timer = autoSaveTimers.get(tabId)
       if (timer) clearTimeout(timer)
@@ -406,6 +425,7 @@ export const useEditorStore = defineStore('editor', {
       }
 
       Object.assign(tab, newFileState)
+      tab.configKey = undefined
       tab.acceptedDiskSha256 = data.rawBaseline?.rawSha256
       tab.diskMissing = false
       tab.diskConflict = false
@@ -430,25 +450,12 @@ export const useEditorStore = defineStore('editor', {
 
       if (currentFile && pathname === currentFile.pathname) {
         this.currentFile = tab
-        const { id, cursor, history, scrollTop, muyaIndexCursor } = tab // Should not use blocks history as this is loaded from disk
-        bus.emit('file-changed', {
-          id,
-          markdown,
-          muyaIndexCursor,
-          cursor,
-          renderCursor: true,
-          history,
-          scrollTop,
-          // External disk reload: the engine handler records the new content as a
-          // single invertible undo boundary (replaceContent) instead of clearing
-          // history (setContent), so the first undo restores the pre-reload doc.
-          isReload: true
-        })
+        showEditorDocument(tab, true)
       }
       scheduleWindowCheckpoint()
     },
 
-    FORMAT_LINK_CLICK({ data, dirname, sourcePane, readOnly }: FormatLinkClickPayload): void {
+    FORMAT_LINK_CLICK({ data, dirname, sourcePane, readOnly, writer }: FormatLinkClickPayload): void {
       if (data.href && data.href[0] === '#') {
         const anchor = data.href.substring(1)
         if (this.findAnchorTarget(anchor)) recordNavigation()
@@ -457,9 +464,12 @@ export const useEditorStore = defineStore('editor', {
       }
 
       const pane = usePaneStore().linkTargetPane(sourcePane)
+      const file = writer ?? this.currentFile
+      const source = linkWriter(data.href ?? '', file?.pathname, () => file?.markdown ?? '')
       window.electron.ipcRenderer.send('mt::format-link-click', {
         data,
         dirname,
+        ...(source ? { source } : {}),
         ...((readOnly ?? this.currentFile?.readOnly) ? { readOnly: true } : {}),
         ...(pane === undefined ? {} : { pane })
       })
@@ -689,8 +699,7 @@ export const useEditorStore = defineStore('editor', {
       const oldCurrentFile = this.currentFile
       let didUpdateCurrentFile = false
       if (oldCurrentFile == null || oldCurrentFile.id !== currentFile.id) {
-        const { id, markdown, cursor, history, pathname, scrollTop, blocks, muyaIndexCursor } =
-          currentFile
+        const { pathname } = currentFile
         // Must run while `currentFile` still points at the outgoing tab, so its
         // flushed edit is attributed to that tab and not lost on switch (#2938).
         if (oldCurrentFile) {
@@ -710,16 +719,7 @@ export const useEditorStore = defineStore('editor', {
           this.updateTabIdToIndex()
         }
 
-        bus.emit('file-changed', {
-          id,
-          markdown,
-          cursor,
-          muyaIndexCursor,
-          renderCursor: true,
-          history,
-          scrollTop,
-          blocks
-        })
+        showEditorDocument(currentFile)
       }
 
       this.UPDATE_LINE_ENDING_MENU()
@@ -848,19 +848,9 @@ export const useEditorStore = defineStore('editor', {
         this.currentFile = fileState
         this.selectionWordCount = null
         if (fileState && typeof fileState.markdown === 'string') {
-          const { id, markdown, cursor, history, pathname, scrollTop, blocks, muyaIndexCursor } =
-            fileState
+          const { pathname } = fileState
           window.DIRNAME = pathname ? window.path.dirname(pathname) : ''
-          bus.emit('file-changed', {
-            id,
-            markdown,
-            cursor,
-            muyaIndexCursor,
-            renderCursor: true,
-            history,
-            scrollTop,
-            blocks
-          })
+          showEditorDocument(fileState)
         } else {
           window.DIRNAME = ''
           this.listToc = []
@@ -1067,6 +1057,7 @@ export const useEditorStore = defineStore('editor', {
       }
       const next = tabs[nextTabIndex]
       if (!next) return
+      if (options.fromLink) next.configKey = options.configKey
       if (options.readOnly === true && !next.readOnly) {
         void this.SET_READ_ONLY(next.id, true)
       }
@@ -1120,6 +1111,7 @@ export const useEditorStore = defineStore('editor', {
     },
 
     SET_SAVE_STATUS_WHEN_REMOVE({ pathname }: { pathname: string }): void {
+      if (hasConfigExtension(pathname)) return
       let didUpdateSaveStatus = false
       this.tabs.forEach((f) => {
         if (f.pathname === pathname) {

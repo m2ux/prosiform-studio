@@ -40,6 +40,7 @@
         v-if="pane.status === 'text'"
         class="link-preview-text"
         :pathname="pane.pathname ?? ''"
+        :json-value="!!pane.anchor"
         :content="pane.content"
         @value-hover="hoverDestination"
         @value-leave="leaveLink"
@@ -115,7 +116,7 @@ watchEffect(() => {
 }, { flush: 'post' })
 
 const note = computed(() => {
-  if (props.pane.status === 'missing') return t('linkPreview.fileNotFound')
+  if (props.pane.status === 'missing') return props.pane.anchor ? t('linkPreview.unresolved') : t('linkPreview.fileNotFound')
   return props.pane.status === 'markdown' && sectionMissing.value ? t('linkPreview.sectionNotFound') : ''
 })
 
@@ -240,6 +241,7 @@ const followLink = (href: string): void => {
   closeLinkPreviews()
   editorStore.FORMAT_LINK_CLICK({
     data: { href: target },
+    writer: { pathname, markdown: props.pane.content },
     dirname: pathname ? window.path.dirname(pathname) : ''
   })
 }

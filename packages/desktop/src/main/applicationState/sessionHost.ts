@@ -8,6 +8,7 @@ import type AppMenu from '../menu'
 import type EditorWindow from '../windows/editor'
 import { resolveExistingPath, resolveProjectDirectory } from '../windows/projectRoots'
 import type WindowManager from '../app/windowManager'
+import { hasConfigExtension } from '@shared/markdownExtensions'
 import type { FileOpenOptions } from '../windows/editor'
 import { loadMarkdownFile, loadCliMarkdownFile, writeMarkdownFile } from '../filesystem/markdown'
 import { t } from '../i18n'
@@ -63,6 +64,12 @@ interface PendingCheckpoint {
   reject(error: Error): void
   timeout: ReturnType<typeof setTimeout>
 }
+class ConfigFileError extends Error {
+  constructor() {
+    super(t('readingMode.configViewOnly'))
+  }
+}
+
 const displays = () =>
   screen.getAllDisplays().map((display) => ({ id: String(display.id), workArea: display.workArea }))
 const primary = () => String(screen.getPrimaryDisplay().id)
@@ -250,8 +257,8 @@ export class SessionHost {
       content: raw.isPendingCreation
         ? { kind: 'empty' }
         : { kind: 'disk', baseline: raw.rawBaseline },
-      readOnly:
-        options.readOnly ?? (!raw.isPendingCreation && preferences.defaultOpenMode === 'read'),
+      readOnly: hasConfigExtension(raw.pathname) ||
+        (options.readOnly ?? (!raw.isPendingCreation && preferences.defaultOpenMode === 'read')),
       saveFormat: {
         encoding: { encoding: raw.encoding.encoding, isBom: !!raw.encoding.isBom },
         lineEnding: raw.lineEnding,
@@ -492,6 +499,7 @@ export class SessionHost {
     }
     const snapshot = this._blankWindow()
     const contents: RegisteredDocumentContent[] = []
+    const statuses: PreparedSessionWindow['statuses'] = []
     for (const pathname of files) {
       try {
         const loaded = await this._readDocument(pathname, options[pathname])
@@ -506,6 +514,8 @@ export class SessionHost {
           continue
         snapshot.documents.push(loaded.document)
         contents.push(loaded.content)
+        const configKey = options[pathname]?.configKey
+        if (configKey) statuses.push({ documentId: loaded.document.id, diskMissing: false, diskConflict: false, configKey })
       } catch (error) {
         log.warn(error)
       }
@@ -525,7 +535,7 @@ export class SessionHost {
       snapshot,
       contents,
       restoreGeometry: false,
-      statuses: [],
+      statuses,
       openable: true,
       rememberPaths: files
     }
@@ -710,7 +720,7 @@ export class SessionHost {
     for (const document of prepared.snapshot.documents) {
       if (document.resource.kind !== 'file') continue
       const readOnly = readOnlyOverrides.get(document.resource.location.key)
-      if (readOnly !== undefined) document.readOnly = readOnly
+      if (readOnly !== undefined && !hasConfigExtension(document.resource.location.path)) document.readOnly = readOnly
     }
     for (const pathname of files) {
       try {
@@ -884,6 +894,14 @@ export class SessionHost {
         )
       if (existing) {
         const openedPath = existing.resource.kind === 'file' ? existing.resource.location.path : pathname
+        // A link can arrive before the file watcher delivers the edit that shifted its key.
+        if (options.fromLink && hasConfigExtension(openedPath)) {
+          const data = await this._loadMarkdown(openedPath)
+          const baseline = existing.content.kind === 'disk' && existing.content.baseline
+          if (!baseline || !baseline.exists || !data.rawBaseline.exists || baseline.rawSha256 !== data.rawBaseline.rawSha256) {
+            await this._refreshDocument(id, data)
+          }
+        }
         this._native(id).webContents.send('mt::switch-tab-by-file_path', openedPath, options)
         return
       }
@@ -958,11 +976,15 @@ export class SessionHost {
           if (result.status !== 'persisted') this.report(new Error('Recovery metadata unavailable after bundle refresh'), id)
         }
         const data = { ...published, pathname: openedPath, filename: path.basename(openedPath) }
-        const payload = { type: 'change', change: { pathname: openedPath, data } }
-        await this.observeFile(id, payload)
-        this._native(id).webContents.send('mt::update-file', payload)
+        await this._refreshDocument(id, data)
       }
     })
+  }
+
+  private async _refreshDocument(id: string, data: Awaited<ReturnType<typeof loadMarkdownFile>>): Promise<void> {
+    const payload = { type: 'change', change: { pathname: data.pathname, data } }
+    await this.observeFile(id, payload)
+    this._native(id).webContents.send('mt::update-file', payload)
   }
 
   cancelPreview(windowId: string, requestId: number): void {
@@ -1225,7 +1247,8 @@ export class SessionHost {
     const document = this._owner()
       .getWindow(windowId)
       ?.documents.find((document) => document.id === documentId)
-    if (!document || (document.readOnly && !allowReadOnly)) return { status: 'failed' }
+    if (!document || (document.readOnly && !allowReadOnly) ||
+      (document.resource.kind === 'file' && hasConfigExtension(document.resource.location.path))) return { status: 'failed' }
     let previousPath = ''
     let savedMarkdown = ''
     let savedFormat = document.saveFormat
@@ -1248,6 +1271,7 @@ export class SessionHost {
           })
           if (choice.canceled || !choice.filePath) return null
           destination = choice.filePath
+          if (hasConfigExtension(destination)) throw new ConfigFileError()
         } else {
           const current = await this._diskBaseline(destination)
           const baseline = capture.baseline
@@ -1321,7 +1345,7 @@ export class SessionHost {
         documentId,
         error instanceof Error ? error.message : String(error)
       )
-      this.report(error, windowId)
+      if (!(error instanceof ConfigFileError)) this.report(error, windowId)
       return { status: 'failed' }
     } finally {
       if (allowReadOnly && document.readOnly) {
@@ -1388,6 +1412,10 @@ export class SessionHost {
           const destination = relocateResourcePath(document.resource.location.canonicalPath, relocation)
           return destination === null ? [] : [{ document, destination }]
         }) ?? []
+    if (affected.some(({ document, destination }) => document.resource.kind === 'file' &&
+      hasConfigExtension(document.resource.location.path) !== hasConfigExtension(destination))) {
+      throw new ConfigFileError()
+    }
     if (!affected.length) {
       await move()
       this._accessor.menu.relocateRecentlyUsedDocuments(relocation)
@@ -1523,6 +1551,7 @@ export class SessionHost {
         ...statuses,
         { documentId: document.id, diskMissing: true, diskConflict: false }
       ])
+      if (hasConfigExtension(payload.change.pathname)) return
       const result = await this._owner().observeDisk(windowId, document.id, null)
       if (result.status !== 'persisted')
         this.report(new Error('Deleted file recovery was not persisted'), windowId)
@@ -1596,6 +1625,12 @@ export class SessionHost {
   }
 
   report(error: unknown, windowId?: string): void {
+    if (error instanceof ConfigFileError && windowId) {
+      this._native(windowId).webContents.send('mt::show-notification', {
+        title: t('readingMode.title'), type: 'error', message: error.message
+      })
+      return
+    }
     log.error('Session recovery operation failed', error)
     const native = windowId
       ? this._editors.get(windowId)?.browserWindow

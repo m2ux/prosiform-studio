@@ -29,7 +29,7 @@ Agentic development runs on Markdown: agent guides, skills, rules, specs, prompt
 ### Preview links without leaving the document
 
 - **Local files and folders.** Hover over a link to read a Markdown heading's section, inspect a linked text file, or browse a folder's immediate contents. Follow nested previews across Markdown links and linked Mermaid nodes.
-- **Configuration files.** JSON, YAML, and TOML previews use syntax highlighting. Hover over path or URL values to preview their targets from the configuration file.
+- **Configuration files.** Browse JSON, YAML, and TOML alongside Markdown and open highlighted, read-only source tabs. Hover over a [Structured Keys link](packages/website/content/docs/end-user/BASICS.md#configuration-files) to inspect its value, then follow it to the key.
 - **Web links.** See a site card on hover, with richer previews for allowlisted URLs, including remote Markdown and GitHub folders.
 
 ### Work across folders

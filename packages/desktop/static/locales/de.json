@@ -1086,6 +1086,7 @@
     "unsaved": "Der Lesemodus ist aktiviert. Ungespeicherte Änderungen bleiben erhalten; das automatische Speichern ist pausiert.",
     "failed": "Der Dokumentmodus konnte nicht gewechselt werden",
     "closeSave": "Zum Bearbeitungsmodus wechseln und speichern",
+    "configViewOnly": "Konfigurationsdateien können nur angezeigt werden.",
     "exportSource": "Wählen Sie ein anderes Exportziel als die Quelldatei.",
     "unavailable": "Im Lesemodus nicht verfügbar",
     "viewImage": "Bild anzeigen",
@@ -1130,6 +1131,7 @@
     "githubCliUnavailable": "Die GitHub CLI konnte diesen Inhalt nicht lesen. Melde dich mit gh auth login an und prüfe den Repository-Zugriff.",
     "emptyFolder": "Leerer Ordner",
     "label": "Vorschau von {target}",
+    "unresolved": "Link konnte nicht aufgelöst werden",
     "fileNotFound": "Datei nicht gefunden",
     "sectionNotFound": "Abschnitt nicht gefunden; die ganze Datei wird angezeigt",
     "open": "Öffnen"

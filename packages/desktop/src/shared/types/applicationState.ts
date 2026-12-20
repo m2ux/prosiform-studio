@@ -1,7 +1,7 @@
 import type { ProjectRootsSnapshot } from './project'
 
 import type { PreferenceUpdateResult, UserPreferences, UserPreferencesPatch } from './preferences'
-import type { DocumentViewState, DiskBaseline, SaveFormatState, SidebarOpenOptions } from './files'
+import type { ConfigKey, DocumentViewState, DiskBaseline, SaveFormatState, SidebarOpenOptions } from './files'
 /** UUID of a native editor window; independent of Electron process IDs. */
 export type WindowStateId = string
 /** UUID shared by windows belonging to one application launch. */
@@ -332,7 +332,7 @@ export interface WindowInitialization {
   projectRoots?: ProjectRootsSnapshot
   persistenceAvailable?: boolean
   startupWarning?: string
-  documentStatuses?: Array<{ documentId: string; diskMissing: boolean; diskConflict: boolean }>
+  documentStatuses?: Array<{ documentId: string; diskMissing: boolean; diskConflict: boolean; configKey?: ConfigKey }>
 }
 
 /** Native document registration delivered before the renderer can edit or checkpoint it. */
@@ -341,7 +341,7 @@ export interface ManagedDocumentPayload {
   markdown: string
   contentRevision: number
   selected: boolean
-  options?: Pick<SidebarOpenOptions, 'preview' | 'requestId' | 'anchor' | 'fromLink' | 'pane'>
+  options?: Pick<SidebarOpenOptions, 'preview' | 'requestId' | 'anchor' | 'configKey' | 'fromLink' | 'pane'>
   replacedDocumentIds?: DocumentId[]
 }
 

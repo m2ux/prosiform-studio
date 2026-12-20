@@ -4,7 +4,8 @@ import fsPromises from 'fs/promises'
 import log from 'electron-log'
 import chokidar, { type FSWatcher } from 'chokidar'
 import { exists } from 'common/filesystem'
-import { hasMarkdownExtension, checkPathExcludePattern } from 'common/filesystem/paths'
+import { checkPathExcludePattern } from 'common/filesystem/paths'
+import { hasDocumentExtension, hasMarkdownExtension } from '@shared/markdownExtensions'
 import { getUniqueId } from '../utils'
 import { loadMarkdownFile } from '../filesystem/markdown'
 import { isLinux, isOsx } from '../config'
@@ -80,7 +81,6 @@ const add = async(
   const stats = await fsPromises.stat(pathname)
   const birthTime = stats.birthtime
   const mtimeMs = stats.mtimeMs
-  const isMarkdown = hasMarkdownExtension(pathname)
   const file: {
     pathname: string
     name: string
@@ -97,9 +97,9 @@ const add = async(
     isDirectory: false,
     birthTime,
     mtimeMs,
-    isMarkdown
+    isMarkdown: hasMarkdownExtension(pathname)
   }
-  if (isMarkdown) {
+  if (hasDocumentExtension(pathname)) {
     try {
       file.data = await loadMarkdownFile(pathname, endOfLine, autoGuessEncoding, trimTrailingNewline, autoNormalizeLineEndings)
     } catch (err) {
@@ -137,8 +137,7 @@ const change = async(
   emit: WatchEmit
 ): Promise<void> => {
   const sequence = nextRead(win, pathname)
-  const isMarkdown = hasMarkdownExtension(pathname)
-  if (isMarkdown) {
+  if (hasDocumentExtension(pathname)) {
     try {
       const [data, stats] = await Promise.all([
         loadMarkdownFile(
@@ -272,7 +271,7 @@ class Watcher {
         if (fileInfo.isDirectory()) {
           return false
         }
-        return !hasMarkdownExtension(pathname)
+        return !hasDocumentExtension(pathname)
       },
       ignoreInitial: type === 'file',
       persistent: true,
@@ -342,10 +341,10 @@ class Watcher {
 
     const handleFileEvent = (pathname: string, stats: Stats | undefined, event: 'add' | 'change'): void => {
       if (type === 'dir') {
-        if (!stats || !hasMarkdownExtension(pathname)) return
+        if (!stats || !hasDocumentExtension(pathname)) return
         const change = event === 'add' ? {
           pathname, name: path.basename(pathname), birthTime: stats.birthtime, mtimeMs: stats.mtimeMs,
-          isFile: true, isDirectory: false, isMarkdown: true
+          isFile: true, isDirectory: false, isMarkdown: hasMarkdownExtension(pathname)
         } : { pathname, mtimeMs: stats.mtimeMs }
         emit('mt::update-object-tree', { type: event, change })
         return

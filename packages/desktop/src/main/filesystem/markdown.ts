@@ -4,14 +4,13 @@ import path from 'path'
 import log from 'electron-log'
 import iconv from 'iconv-lite'
 import { LINE_ENDING_REG, LF_LINE_ENDING_REG, CRLF_LINE_ENDING_REG } from '../config'
-import { isDirectory2 } from 'common/filesystem'
-import { hasMarkdownExtension, isMarkdownFile } from 'common/filesystem/paths'
+import { hasDocumentExtension, hasMarkdownExtension } from '@shared/markdownExtensions'
 import { normalizeAndResolvePath, writeFile } from '../filesystem'
 import { guessEncoding } from './encoding'
 import { getEncodingName, type Encoding } from 'common/encoding'
 import type { LineEnding } from '@shared/types/files'
 import type { DiskBaseline } from '@shared/types/files'
-import { contentSha256 } from 'common/filesystem'
+import { contentSha256, isDirectory, isFile } from 'common/filesystem'
 
 interface MarkdownDocumentOptions {
   adjustLineEndingOnSave: boolean
@@ -65,24 +64,15 @@ const getUnrepresentableCharacterSample = (content: string, encoding: string): s
   return sample
 }
 
-/**
- * Special function to normalize directory and markdown file paths.
- * Returns the normalized path and a directory hint, or null if it's not a
- * directory or markdown file.
- */
 export const normalizeMarkdownPath = (
   pathname: string
 ): { isDir: boolean; path: string } | null => {
-  const isDir = isDirectory2(pathname)
-  if (isDir || isMarkdownFile(pathname)) {
-    const resolved = normalizeAndResolvePath(pathname)
-    if (resolved) {
-      return { isDir, path: resolved }
-    } else {
-      console.error(`[ERROR] Cannot resolve "${pathname}".`)
-    }
-  }
-  return null
+  if (!pathname) return null
+  const resolved = normalizeAndResolvePath(pathname)
+  if (!resolved) return null
+  if (isDirectory(resolved)) return { isDir: true, path: resolved }
+  if (!hasDocumentExtension(resolved) || !isFile(resolved)) return null
+  return { isDir: false, path: resolved }
 }
 
 export const normalizeCliMarkdownPath = (pathname: string) => {
@@ -113,7 +103,7 @@ export const loadCliMarkdownFile = async(
   try {
     return await loadMarkdownFile(pathname, ...args)
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT' || !hasMarkdownExtension(pathname)) throw err
     await fsPromises.stat(path.dirname(pathname))
     return {
       pathname,

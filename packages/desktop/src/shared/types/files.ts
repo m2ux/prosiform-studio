@@ -50,6 +50,7 @@ export interface FileSearchMatches {
 
 /** Live renderer tab state; recovery data is captured through window checkpoints. */
 export interface IFileState {
+  configKey?: ConfigKey
   readOnly: boolean
   // Preview navigation is transient and excluded from persisted sessions.
   isPreview: boolean
@@ -100,7 +101,14 @@ export interface FileChangeDetail {
   [key: string]: unknown
 }
 
+/** UTF-16 offsets into the LF-normalized source. */
+export interface ConfigKey {
+  start: number
+  end: number
+}
+
 export interface TabOptions {
+  configKey?: ConfigKey
   readOnly?: boolean
   selected?: boolean
   /** Link fragment to reveal once the tab is active, e.g. `setup` from `other.md#setup`. */

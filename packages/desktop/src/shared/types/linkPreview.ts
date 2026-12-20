@@ -1,3 +1,16 @@
+import type { ConfigKey } from './files'
+
+export interface LinkWriter {
+  writer: string
+  markdown?: string
+}
+
+/** Only a pointer needs the writer's current front matter, including unsaved edits. */
+export function linkWriter(href: string, pathname?: string | null, markdown?: () => string): LinkWriter | undefined {
+  if (!pathname || !/#(?:\/|%2f)/i.test(href)) return
+  return { writer: pathname, markdown: markdown?.() }
+}
+
 export interface FolderPreviewEntry {
   name: string
   isDirectory: boolean
@@ -12,7 +25,7 @@ export const FOLDER_PREVIEW_ENTRIES = 200
  */
 export type LinkPreviewTarget =
   | { kind: 'markdown'; pathname: string; anchor: string; content: string }
-  | { kind: 'text'; pathname: string; content: string; truncated: boolean }
+  | { kind: 'text'; pathname: string; content: string; truncated: boolean; anchor?: string; configKey?: ConfigKey }
   | { kind: 'folder'; pathname: string; entries: FolderPreviewEntry[]; truncated: boolean }
   | { kind: 'missing'; pathname: string; anchor: string }
   | { kind: 'unsupported' }

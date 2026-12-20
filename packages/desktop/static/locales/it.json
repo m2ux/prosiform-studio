@@ -1086,6 +1086,7 @@
     "unsaved": "La modalità lettura è attiva. Le modifiche non salvate vengono comunque conservate. Il salvataggio automatico è sospeso.",
     "failed": "Impossibile cambiare la modalità del documento",
     "closeSave": "Passa alla modalità modifica e salva",
+    "configViewOnly": "I file di configurazione sono di sola lettura.",
     "exportSource": "Scegli una destinazione di esportazione diversa dal file di origine.",
     "unavailable": "Non disponibile in modalità lettura.",
     "viewImage": "Visualizza immagine",
@@ -1130,6 +1131,7 @@
     "githubCliUnavailable": "GitHub CLI non è riuscito a leggere questo contenuto. Accedi con gh auth login e verifica l’accesso al repository.",
     "emptyFolder": "Cartella vuota",
     "label": "Anteprima di {target}",
+    "unresolved": "Impossibile risolvere il collegamento",
     "fileNotFound": "File non trovato",
     "sectionNotFound": "Sezione non trovata; viene mostrato l'intero file",
     "open": "Apri"

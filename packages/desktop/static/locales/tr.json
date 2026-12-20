@@ -1086,6 +1086,7 @@
     "unsaved": "Okuma Modu açık. Kaydedilmemiş değişiklikler korunuyor ve otomatik kaydetme duraklatıldı.",
     "failed": "Belge modu değiştirilemedi",
     "closeSave": "Düzenleme Moduna Geç ve Kaydet",
+    "configViewOnly": "Yapılandırma dosyaları salt okunurdur.",
     "exportSource": "Dışa aktarma için kaynak dosyadan farklı bir hedef seçin.",
     "unavailable": "Okuma Modunda kullanılamaz",
     "viewImage": "Görseli Görüntüle",
@@ -1130,6 +1131,7 @@
     "githubCliUnavailable": "GitHub CLI bu içeriği okuyamadı. gh auth login ile oturum açıp depoya erişiminizi kontrol edin.",
     "emptyFolder": "Boş klasör",
     "label": "{target} önizlemesi",
+    "unresolved": "Bağlantı çözümlenemedi",
     "fileNotFound": "Dosya bulunamadı",
     "sectionNotFound": "Bölüm bulunamadı; dosyanın tamamı gösteriliyor",
     "open": "Aç"

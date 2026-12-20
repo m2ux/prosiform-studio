@@ -1086,6 +1086,7 @@
     "unsaved": "Reading Mode is on. Unsaved changes are retained and auto-save is paused.",
     "failed": "Could not switch document mode",
     "closeSave": "Switch to Edit Mode and Save",
+    "configViewOnly": "Configuration files are view-only.",
     "exportSource": "Choose an export destination other than the source file.",
     "unavailable": "Unavailable in Reading Mode",
     "viewImage": "View Image",
@@ -1130,6 +1131,7 @@
     "githubCliUnavailable": "GitHub CLI could not read this content. Sign in with gh auth login and check repository access.",
     "emptyFolder": "Empty folder",
     "label": "Preview of {target}",
+    "unresolved": "Could not resolve link",
     "fileNotFound": "File not found",
     "sectionNotFound": "Section not found; showing the whole file",
     "open": "Open"

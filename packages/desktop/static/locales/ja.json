@@ -1086,6 +1086,7 @@
     "unsaved": "閲覧モードになりました。未保存の変更は保持され、自動保存は一時停止しています。",
     "failed": "ドキュメントのモードを切り替えられませんでした",
     "closeSave": "編集モードに切り替えて保存",
+    "configViewOnly": "設定ファイルは閲覧専用です。",
     "exportSource": "元のファイルとは別の場所にエクスポートしてください。",
     "unavailable": "閲覧モードでは使用できません",
     "viewImage": "画像を表示",
@@ -1130,6 +1131,7 @@
     "githubCliUnavailable": "GitHub CLI でこのコンテンツを読み込めませんでした。gh auth login でログインし、リポジトリへのアクセスを確認してください。",
     "emptyFolder": "空のフォルダー",
     "label": "{target} のプレビュー",
+    "unresolved": "リンク先を解決できません",
     "fileNotFound": "ファイルが見つかりません",
     "sectionNotFound": "セクションが見つかりません。ファイル全体を表示しています",
     "open": "開く"

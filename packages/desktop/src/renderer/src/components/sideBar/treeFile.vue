@@ -6,7 +6,7 @@
     :data-tree-path="file.pathname"
     data-tree-directory="false"
     :draggable="!renameCache && !projectStore.createCache.dirname"
-    :style="{ 'padding-left': `${depth * 6 + 15}px`, opacity: file.isMarkdown ? 1 : 0.75 }"
+    :style="{ 'padding-left': `${depth * 6 + 15}px` }"
     :class="[
       { current: currentFile?.pathname === file.pathname, active: file.id === activeItem.id }
     ]"
@@ -61,12 +61,10 @@ const { clipboard } = storeToRefs(projectStore)
 const { currentFile, tabs } = storeToRefs(editorStore)
 
 const handleFileClick = (event: MouseEvent): void => {
-  // Select before the open-file branch runs, so non-markdown rows select too.
   projectStore.CHANGE_ACTIVE_ITEM(props.file)
   // A double-click's second click must not re-issue the open request.
   if (event.detail === 2) return
-  const { isMarkdown, pathname } = props.file
-  if (!isMarkdown) return
+  const { pathname } = props.file
   const openedTab = tabs.value.find((f) => window.fileUtils.isSamePathSync(f.pathname, pathname))
   if (openedTab) {
     editorStore.CANCEL_PENDING_SIDEBAR_OPEN()
@@ -85,7 +83,6 @@ const handleFileClick = (event: MouseEvent): void => {
 }
 
 const handleFileDblClick = (): void => {
-  if (!props.file.isMarkdown) return
   editorStore.FOCUS_FILE(props.file.pathname)
 }
 
