@@ -53,6 +53,7 @@ const openLink = (href: string): void => {
     data: { href },
     dirname: pathname ? window.path.dirname(pathname) : '',
     sourcePane: props.pane,
+    writer: file.value,
     readOnly: !!file.value?.readOnly
   })
 }

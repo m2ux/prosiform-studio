@@ -1130,6 +1130,7 @@
     "githubCliUnavailable": "GitHub CLI не удалось прочитать это содержимое. Войдите с помощью gh auth login и проверьте доступ к репозиторию.",
     "emptyFolder": "Пустая папка",
     "label": "Предпросмотр {target}",
+    "unresolved": "Не удалось определить цель ссылки",
     "fileNotFound": "Файл не найден",
     "sectionNotFound": "Раздел не найден; показан весь файл",
     "open": "Открыть"

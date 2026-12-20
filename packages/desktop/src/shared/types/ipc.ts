@@ -36,7 +36,7 @@ export type SaveDocumentResult =
   | { status: 'canceled' | 'failed' }
 
 import type { StateIpcInvokeChannels, StateIpcMainEvents } from './applicationState'
-import type { LinkPreviewDestination, LinkPreviewTarget, WebPreview } from './linkPreview'
+import type { LinkPreviewDestination, LinkPreviewTarget, LinkWriter, WebPreview } from './linkPreview'
 import type { BundleOutputEvent, BundleRequest, BundleResult } from './bundles'
 
 export interface IpcInvokeChannels extends StateIpcInvokeChannels {
@@ -79,7 +79,7 @@ export interface IpcInvokeChannels extends StateIpcInvokeChannels {
   'mt::fs::output-file': { args: [path: string, data: string | Uint8Array]; ret: void }
   'mt::fs::path-exists': { args: [path: string]; ret: boolean }
   'mt::fs::read-file': { args: [path: string, encoding?: string]; ret: string | Uint8Array }
-  'mt::link-preview::resolve': { args: [href: string, dirname: string, kind: LinkPreviewDestination]; ret: LinkPreviewTarget }
+  'mt::link-preview::resolve': { args: [href: string, dirname: string, kind: LinkPreviewDestination, source?: LinkWriter]; ret: LinkPreviewTarget }
   'mt::bundle::generate': { args: [request: BundleRequest]; ret: BundleResult }
   'mt::link-preview::fetch-web': { args: [href: string]; ret: WebPreview | null }
   'mt::link-preview::sign-in': { args: [href: string]; ret: boolean }
@@ -148,7 +148,7 @@ export interface IpcSendChannels {
   'mt::cmd-open-folder': []
   'mt::cmd-toggle-autosave': []
   'mt::editor-selection-changed': [windowId: number, state: unknown]
-  'mt::format-link-click': [payload: { data: unknown; dirname: string; readOnly?: boolean }]
+  'mt::format-link-click': [payload: { data: unknown; dirname: string; readOnly?: boolean; pane?: number; source?: LinkWriter }]
   'mt::get-current-language': []
   'mt::handle-renderer-error': [error: unknown]
   'mt::keybinding-debug-dump-keyboard-info': []

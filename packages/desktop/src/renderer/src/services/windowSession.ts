@@ -227,6 +227,7 @@ class WindowSession {
       },
       document.id
     )
+    file.configKey = payload.options?.configKey
     file.viewState = deepClone(document.view)
     file.tocCollapsedKeys = [...(document.view?.collapsedOutlineKeys ?? [])]
     this._observed.set(document.id, {
@@ -274,6 +275,7 @@ class WindowSession {
         (status) => status.documentId === document.id
       )
       if (status) {
+        file.configKey = status.configKey
         file.diskMissing = status.diskMissing
         file.diskConflict = status.diskConflict
       }

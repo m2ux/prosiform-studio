@@ -1130,6 +1130,7 @@
     "githubCliUnavailable": "GitHub CLI 无法读取此内容。请使用 gh auth login 登录并检查仓库访问权限。",
     "emptyFolder": "空文件夹",
     "label": "{target} 的预览",
+    "unresolved": "无法解析链接",
     "fileNotFound": "找不到文件",
     "sectionNotFound": "找不到章节；显示整个文件",
     "open": "打开"

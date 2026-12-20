@@ -197,7 +197,7 @@ export const replaceDirectoryEntries = (
       isMarkdown: false, folders: [], files: []
     }
   ).sort((a, b) => naturalCompare(a.name, b.name))
-  folder.files = entries.filter(entry => entry.isFile && entry.isMarkdown).map((entry) => {
+  folder.files = entries.filter(entry => entry.isFile).map((entry) => {
     const file = entry as AddFileInput
     const existing = files.get(file.pathname)
     return existing ? Object.assign(existing, file) : { ...file, id: getUniqueId() }

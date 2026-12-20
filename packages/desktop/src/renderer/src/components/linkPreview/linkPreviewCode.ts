@@ -1,4 +1,5 @@
-import { computed, defineComponent, h, shallowRef, watchEffect, type VNode, type VNodeChild } from 'vue'
+import type { ConfigKey } from '@shared/types/files'
+import { computed, defineComponent, h, shallowRef, watchEffect, type PropType, type VNode, type VNodeChild } from 'vue'
 import prism, { loadLanguage } from '@muyajs/core/utils/prism/index'
 import { renderSyntaxToken, type SyntaxToken } from '@/util/prismTokens'
 import { configPreviewValues, type ConfigPreviewValue } from './configPreviewValues'
@@ -8,9 +9,9 @@ const languageForPath = (pathname: string): string | undefined => {
   return extension === 'yml' ? 'yaml' : extension
 }
 
-const renderCode = (
-  source: string, tokens: SyntaxToken[], values: ConfigPreviewValue[],
-  renderValue: (value: ConfigPreviewValue, children: VNodeChild[]) => VNode
+const renderCode = <T extends ConfigKey>(
+  source: string, tokens: SyntaxToken[], values: T[],
+  renderValue: (value: T, children: VNodeChild[]) => VNode
 ): VNodeChild[] => {
   let index = 0
   let offset = 0
@@ -41,12 +42,15 @@ const renderCode = (
 
 export default defineComponent({
   props: {
+    source: Boolean,
+    jsonValue: Boolean,
+    selection: { type: Object as PropType<ConfigKey>, default: undefined },
     pathname: { type: String, required: true },
     content: { type: String, required: true }
   },
   emits: ['value-hover', 'value-leave'],
   setup(props, { emit }) {
-    const language = computed(() => languageForPath(props.pathname))
+    const language = computed(() => props.jsonValue ? 'json' : languageForPath(props.pathname))
     const tokens = shallowRef<SyntaxToken[]>()
     const values = shallowRef<ConfigPreviewValue[]>([])
 
@@ -64,7 +68,7 @@ export default defineComponent({
         const grammar = prism.languages[lang]
         if (grammar) {
           tokens.value = prism.tokenize(content, grammar)
-          values.value = configPreviewValues(lang, content, tokens.value)
+          if (!props.source) values.value = configPreviewValues(lang, content, tokens.value)
         }
       }).catch(() => {
         // Plain text stays readable if a grammar fails to load.
@@ -77,11 +81,22 @@ export default defineComponent({
       onMouseleave: (event: MouseEvent) => emit('value-leave', event.currentTarget)
     }, children)
 
+    const renderContent = (): VNodeChild[] => {
+      const parts = tokens.value ?? [props.content]
+      if (!props.source) return renderCode(props.content, parts, values.value, renderValue)
+      const selection = props.selection
+      return renderCode(props.content, parts, selection ? [selection] : [], (_, children) =>
+        h('mark', { key: selection?.start, onVnodeMounted: node => {
+          node.el?.scrollIntoView({ block: 'center', inline: 'nearest' })
+        } }, children)
+      )
+    }
+
     return () => h('pre', [
       h(
         'code',
         { class: language.value ? `language-${language.value}` : undefined },
-        tokens.value ? renderCode(props.content, tokens.value, values.value, renderValue) : props.content
+        renderContent()
       )
     ])
   }

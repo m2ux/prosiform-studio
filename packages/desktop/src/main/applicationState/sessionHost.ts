@@ -8,6 +8,7 @@ import type AppMenu from '../menu'
 import type EditorWindow from '../windows/editor'
 import { resolveExistingPath, resolveProjectDirectory } from '../windows/projectRoots'
 import type WindowManager from '../app/windowManager'
+import { hasConfigExtension } from '@shared/markdownExtensions'
 import type { FileOpenOptions } from '../windows/editor'
 import { loadMarkdownFile, loadCliMarkdownFile, writeMarkdownFile } from '../filesystem/markdown'
 import { t } from '../i18n'
@@ -250,8 +251,8 @@ export class SessionHost {
       content: raw.isPendingCreation
         ? { kind: 'empty' }
         : { kind: 'disk', baseline: raw.rawBaseline },
-      readOnly:
-        options.readOnly ?? (!raw.isPendingCreation && preferences.defaultOpenMode === 'read'),
+      readOnly: hasConfigExtension(raw.pathname) ||
+        (options.readOnly ?? (!raw.isPendingCreation && preferences.defaultOpenMode === 'read')),
       saveFormat: {
         encoding: { encoding: raw.encoding.encoding, isBom: !!raw.encoding.isBom },
         lineEnding: raw.lineEnding,
@@ -492,6 +493,7 @@ export class SessionHost {
     }
     const snapshot = this._blankWindow()
     const contents: RegisteredDocumentContent[] = []
+    const statuses: PreparedSessionWindow['statuses'] = []
     for (const pathname of files) {
       try {
         const loaded = await this._readDocument(pathname, options[pathname])
@@ -506,6 +508,8 @@ export class SessionHost {
           continue
         snapshot.documents.push(loaded.document)
         contents.push(loaded.content)
+        const configKey = options[pathname]?.configKey
+        if (configKey) statuses.push({ documentId: loaded.document.id, diskMissing: false, diskConflict: false, configKey })
       } catch (error) {
         log.warn(error)
       }
@@ -525,7 +529,7 @@ export class SessionHost {
       snapshot,
       contents,
       restoreGeometry: false,
-      statuses: [],
+      statuses,
       openable: true,
       rememberPaths: files
     }
@@ -710,7 +714,7 @@ export class SessionHost {
     for (const document of prepared.snapshot.documents) {
       if (document.resource.kind !== 'file') continue
       const readOnly = readOnlyOverrides.get(document.resource.location.key)
-      if (readOnly !== undefined) document.readOnly = readOnly
+      if (readOnly !== undefined && !hasConfigExtension(document.resource.location.path)) document.readOnly = readOnly
     }
     for (const pathname of files) {
       try {

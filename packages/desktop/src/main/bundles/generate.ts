@@ -14,13 +14,14 @@ import { BUNDLE_FOLDER_SUFFIX, expandBundlePath } from '@shared/types/bundles'
 import { resolveLocalLinkTarget } from '../filesystem'
 import { findOnPath, resolveCommand } from '../utils/resolveCommand'
 import { entryRoutesMissingTarget, readBundleChoices, readRequiredChoices, requestedChoiceLabels } from './choices'
+import type { LedgerSelection } from './selections'
 
-type GeneratedBundle = { status: 'published'; folder: string; files: string[] }
+type GeneratedBundle = { status: 'published'; folder: string; files: string[]; root: string; selections: LedgerSelection[] }
 type UnpublishedBundle = Exclude<BundleResult, { status: 'published' }> & {
   probeEntryChoices?: true | { reference: string; source: string }
 }
 type GenerationResult = UnpublishedBundle | GeneratedBundle
-type LedgerBundle = { file?: unknown; role?: unknown; document?: unknown; selected?: unknown }
+type LedgerBundle = { file?: unknown; role?: unknown; document?: unknown; selected?: unknown; data?: LedgerSelection[] }
 
 const exec = promisify(execFile)
 const pfOptions = { timeout: 120_000, maxBuffer: 1024 * 1024, windowsHide: true }
@@ -249,7 +250,7 @@ async function readBundle(pathname: string) {
       throw new Error('A file in the pf ledger is outside the published bundle folder.')
     return pathname
   }))
-  const bundle: GeneratedBundle = { status: 'published', folder, files }
+  const bundle = { status: 'published' as const, folder, files, selections: records.flatMap(record => record.data ?? []) }
   return { bundle, variant, sources }
 }
 
@@ -416,7 +417,7 @@ export async function generateBundle(
         if (temporaryDirectory) await ensurePrivateBundleDirectory(directory)
         else await mkdir(directory, { recursive: true })
         await replaceBundle(bundle.folder, target, sourceRoot, sources, temporaryDirectory ? undefined : variant)
-        return (await readBundle(target)).bundle
+        return { ...(await readBundle(target)).bundle, root: sourceRoot }
       } finally {
         await rm(stage.root, { recursive: true, force: true }).catch(() => {})
       }

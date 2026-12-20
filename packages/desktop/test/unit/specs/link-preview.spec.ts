@@ -200,7 +200,7 @@ describe('link preview panes', () => {
     metadata.classList.add('mu-frontmatter-link')
     const setTooltipVisible = hover(-1, metadata, 'missing.md')
     await vi.advanceTimersByTimeAsync(OPEN_DELAY_MS)
-    expect(invoke).toHaveBeenCalledExactlyOnceWith('mt::link-preview::resolve', 'missing.md', '/docs', 'link')
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('mt::link-preview::resolve', 'missing.md', '/docs', 'link', undefined)
     expect(linkPreviewState.panes).toHaveLength(0)
     expect(setTooltipVisible).toHaveBeenCalledExactlyOnceWith(false)
 

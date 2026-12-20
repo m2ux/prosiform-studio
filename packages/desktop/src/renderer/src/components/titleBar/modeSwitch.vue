@@ -9,7 +9,7 @@
         class="title-bar-button"
         :aria-label="readingLabel"
         :aria-pressed="reading"
-        :disabled="!currentFile || currentFile.modeChanging"
+        :disabled="modeDisabled"
         @click.stop="toggleReading"
       >
         <el-icon :size="15">
@@ -26,7 +26,7 @@
         class="title-bar-button"
         :aria-label="wysiwygLabel"
         :aria-pressed="wysiwygMode"
-        :disabled="!currentFile || currentFile.modeChanging"
+        :disabled="modeDisabled"
         @click.stop="selectWysiwyg"
       >
         <el-icon :size="15">
@@ -43,7 +43,7 @@
         class="title-bar-button"
         :aria-label="sourceLabel"
         :aria-pressed="sourceMode"
-        :disabled="!currentFile || currentFile.modeChanging"
+        :disabled="modeDisabled"
         @click.stop="toggleSource"
       >
         <svg
@@ -64,7 +64,7 @@
         class="title-bar-button"
         :aria-label="splitLabel"
         :aria-pressed="splitMode"
-        :disabled="!currentFile || currentFile.modeChanging"
+        :disabled="modeDisabled"
         @click.stop="toggleSplit"
       >
         <svg
@@ -139,6 +139,7 @@
 </template>
 
 <script setup lang="ts">
+import { hasConfigExtension } from '@shared/markdownExtensions'
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
@@ -163,6 +164,8 @@ const paneStore = usePaneStore()
 const arrangementDisabled = computed(() => currentFile.value?.modeChanging ||
   (!currentFile.value && !paneStore.hasCollapsedPanes))
 
+const modeDisabled = computed(() => !currentFile.value || currentFile.value.modeChanging ||
+  hasConfigExtension(currentFile.value.pathname))
 const reading = computed(() => !!currentFile.value?.readOnly)
 // Source mode stays switched on while reading, but the document is not shown as source.
 const showingSource = computed(() => sourceCode.value && !reading.value)

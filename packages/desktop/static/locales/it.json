@@ -1130,6 +1130,7 @@
     "githubCliUnavailable": "GitHub CLI non è riuscito a leggere questo contenuto. Accedi con gh auth login e verifica l’accesso al repository.",
     "emptyFolder": "Cartella vuota",
     "label": "Anteprima di {target}",
+    "unresolved": "Impossibile risolvere il collegamento",
     "fileNotFound": "File non trovato",
     "sectionNotFound": "Sezione non trovata; viene mostrato l'intero file",
     "open": "Apri"

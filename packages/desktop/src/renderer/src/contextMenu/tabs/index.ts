@@ -9,6 +9,7 @@ import {
   getShowInFolder,
   getShowInSideBar
 } from './menuItems'
+import { hasConfigExtension } from '@shared/markdownExtensions'
 import { useEditorStore } from '@/store/editor'
 import { t } from '../../i18n'
 import { popupContextMenu } from '../popupMenu'
@@ -59,7 +60,7 @@ export const showContextMenu = (event: ContextMenuClickEvent, tab: TabLike): voi
   const items = [
     {
       label: t(tab.readOnly ? 'readingMode.unlock' : 'readingMode.lock'),
-      enabled: !tab.modeChanging,
+      enabled: !tab.modeChanging && !hasConfigExtension(pathname ?? ''),
       click: () => {
         void useEditorStore().SET_READ_ONLY(tab.id, !tab.readOnly)
       }

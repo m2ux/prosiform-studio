@@ -16,6 +16,7 @@ import type EditorWindow from '../windows/editor'
 import type { ProjectRootWatch, ProjectWatchRequest } from '@shared/types/project'
 import type { WebContents } from 'electron'
 import type { FileWatchChange } from '../filesystem/watcher'
+import { activateSelections } from '../bundles/selections'
 import { generateBundle } from '../bundles/generate'
 import type { BundleOutputEvent, BundleRequest, BundleResult } from '@shared/types/bundles'
 
@@ -399,6 +400,7 @@ class WindowManager extends TypedEmitter<WindowManagerEvents> {
         if (result.status !== 'published') return result
         try {
           await editor.pinBundle(result.folder, result.files)
+          activateSelections(event.sender, result.root, result.selections)
         } catch (error) {
           return { status: 'failed', message: 'Bundle saved at ' + result.folder + '.\n' + String(error) }
         }

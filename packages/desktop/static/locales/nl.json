@@ -1130,6 +1130,7 @@
     "githubCliUnavailable": "GitHub CLI kon deze inhoud niet lezen. Meld je aan met gh auth login en controleer de toegang tot de repository.",
     "emptyFolder": "Lege map",
     "label": "Voorbeeld van {target}",
+    "unresolved": "Kan de koppeling niet vinden",
     "fileNotFound": "Bestand niet gevonden",
     "sectionNotFound": "Sectie niet gevonden; het hele bestand wordt getoond",
     "open": "Openen"

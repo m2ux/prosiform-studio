@@ -1130,6 +1130,7 @@
     "githubCliUnavailable": "GitHub CLI でこのコンテンツを読み込めませんでした。gh auth login でログインし、リポジトリへのアクセスを確認してください。",
     "emptyFolder": "空のフォルダー",
     "label": "{target} のプレビュー",
+    "unresolved": "リンク先を解決できません",
     "fileNotFound": "ファイルが見つかりません",
     "sectionNotFound": "セクションが見つかりません。ファイル全体を表示しています",
     "open": "開く"

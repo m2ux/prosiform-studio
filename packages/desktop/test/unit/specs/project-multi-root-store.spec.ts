@@ -15,6 +15,7 @@ vi.mock('@/store/checkpoint', () => ({
 }))
 
 import { useProjectStore } from '@/store/project'
+import { usePreferencesStore } from '@/store/preferences'
 
 const listeners = new Map<string, (event: unknown, payload: unknown) => void>()
 const currentScope = () => {
@@ -123,6 +124,29 @@ describe('multi-root renderer state (#2222)', () => {
     expect(store.roots[1].tree.files).toHaveLength(0)
     event({}, { ...currentScope(), type: 'add', change })
     expect(store.roots[1].tree.files[0].pathname).toBe('/b/doc.md')
+  })
+
+  it('sorts configuration files with Markdown and applies hidden-file visibility to both', async() => {
+    const preferences = usePreferencesStore()
+    preferences.fileSortBy = 'modified'
+    preferences.showHiddenSidebarFiles = false
+    const store = useProjectStore()
+    store.APPLY_ROOTS(snapshot(1, [root('/a')]))
+    store.LISTEN_FOR_UPDATE_PROJECT()
+    store.START_WATCHING_TREE()
+    await nextTick()
+    const scope = currentScope()
+    const entries = ['.hidden.yaml', 'a.json', 'c.md', '.hidden.md', 'b.toml', 'e.yml'].map((name, mtimeMs) => ({
+      name, pathname: '/a/' + name, isFile: true, isDirectory: false, isMarkdown: name.endsWith('.md'), mtimeMs
+    }))
+    listeners.get('mt::project-directory-snapshot')?.({}, { ...scope, entries })
+    const visible = () => store.roots[0].tree.files.filter(store.IS_TREE_ENTRY_VISIBLE).map(file => file.name)
+    expect(visible()).toEqual(['a.json', 'c.md', 'b.toml', 'e.yml'])
+    listeners.get('mt::update-object-tree')?.({}, {
+      ...scope, type: 'change', change: { pathname: '/a/a.json', mtimeMs: 10 }
+    })
+    preferences.showHiddenSidebarFiles = true
+    expect(visible()).toEqual(['.hidden.yaml', 'c.md', '.hidden.md', 'b.toml', 'e.yml', 'a.json'])
   })
 
   it('uses explicit selection or the active folder for default IO paths', () => {

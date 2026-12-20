@@ -47,6 +47,15 @@ describe('CLI missing file (#2143)', () => {
     expect(normalizeCliMarkdownPath(path.join(directory, 'missing', 'note.md'))).toBeNull()
   })
 
+  it.each(['json', 'yaml', 'yml', 'toml'])('opens existing .%s source and refuses missing paths', async(ext) => {
+    const pathname = path.join(tempDirectory(), 'config.' + ext)
+    expect(normalizeCliMarkdownPath(pathname)).toBeNull()
+    await expect(loadCliMarkdownFile(pathname, 'utf8', 'lf')).rejects.toMatchObject({ code: 'ENOENT' })
+    writeFileSync(pathname, '  {}  \r\n\r\n')
+    expect(normalizeMarkdownPath(pathname)).toEqual({ path: pathname, isDir: false })
+    expect((await loadMarkdownFile(pathname, 'lf')).markdown).toBe('  {}  \n\n')
+  })
+
   it('opens a named empty buffer and creates it only on explicit save', async() => {
     const pathname = path.join(tempDirectory(), 'note.md')
     const document = await loadCliMarkdownFile(pathname, 'utf8', 'crlf', false, 3)

@@ -1130,6 +1130,7 @@
     "githubCliUnavailable": "GitHub CLI bu içeriği okuyamadı. gh auth login ile oturum açıp depoya erişiminizi kontrol edin.",
     "emptyFolder": "Boş klasör",
     "label": "{target} önizlemesi",
+    "unresolved": "Bağlantı çözümlenemedi",
     "fileNotFound": "Dosya bulunamadı",
     "sectionNotFound": "Bölüm bulunamadı; dosyanın tamamı gösteriliyor",
     "open": "Aç"

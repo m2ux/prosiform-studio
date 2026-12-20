@@ -12,6 +12,11 @@ import {
   type WebContents
 } from 'electron'
 import log from 'electron-log'
+import type { LinkWriter } from '@shared/types/linkPreview'
+import { isStructuredLink } from '../../filesystem/structured'
+import { linkContext } from '../../bundles/selections'
+import { resolveLinkPreview } from '../../ipc/linkPreview'
+import { CONFIG_EXTENSIONS, hasConfigExtension } from '@shared/markdownExtensions'
 import { isDirectory, isFile } from 'common/filesystem'
 import {
   MARKDOWN_EXTENSIONS,
@@ -360,13 +365,14 @@ ipcMain.on('mt::cmd-add-folder', event => {
 })
 
 interface FormatLinkPayload {
+  source?: LinkWriter
   data: { href?: string; text?: string }
   dirname?: string
   readOnly?: boolean
   pane?: number
 }
 
-ipcMain.on('mt::format-link-click', async(e, { data, dirname, readOnly, pane }: FormatLinkPayload) => {
+ipcMain.on('mt::format-link-click', async(e, { data, dirname, readOnly, pane, source }: FormatLinkPayload) => {
   if (!data || (!data.href && !data.text)) {
     return
   }
@@ -397,6 +403,22 @@ ipcMain.on('mt::format-link-click', async(e, { data, dirname, readOnly, pane }: 
   }
 
   const { pathname, anchor } = resolveLocalLinkTarget(urlCandidate, dirname ?? '')
+  if (hasConfigExtension(pathname) || isStructuredLink(urlCandidate)) {
+    const result = await resolveLinkPreview(urlCandidate, dirname ?? '', 'link', linkContext(e.sender, source))
+    if (win.isDestroyed()) return
+    if (result.kind !== 'text' || !hasConfigExtension(normalizeAndResolvePath(result.pathname))) {
+      win.webContents.send('mt::show-notification', {
+        title: t('linkPreview.unresolved'),
+        type: 'error',
+        message: encodeURI(urlCandidate)
+      })
+      return
+    }
+    openFileOrFolder(win, result.pathname, {
+      readOnly: true, fromLink: true, configKey: result.configKey, pane
+    })
+    return
+  }
   if (pathname) {
     if (isMarkdownFile(pathname)) {
       const innerWin = BrowserWindow.fromWebContents(e.sender)
@@ -512,8 +534,8 @@ export const openFile = async(win: BrowserWindow | null): Promise<void> => {
     properties: ['openFile', 'multiSelections'],
     filters: [
       {
-        name: 'Markdown document',
-        extensions: [...MARKDOWN_EXTENSIONS]
+        name: 'Markdown, JSON, YAML, TOML',
+        extensions: [...MARKDOWN_EXTENSIONS, ...CONFIG_EXTENSIONS]
       }
     ]
   })
