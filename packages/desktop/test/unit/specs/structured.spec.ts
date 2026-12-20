@@ -101,6 +101,27 @@ describe('Prosiform preset selection', () => {
     expect(await resolveStructuredTarget(policy, '/other', context)).toEqual({ pathname: chosen, anchor: '/other' })
   })
 
+  it('ignores unrelated aliases in ordinary Markdown front matter', async() => {
+    const markdown = '---\ntitle: &title Review\ndescription: *title\n---'
+    expect(await resolveStructuredTarget(policy, '/cap', { writer, markdown })).toEqual({ pathname: policy, anchor: '/cap' })
+  })
+
+  it('matches default preset names case-insensitively and checks declared file paths', async() => {
+    const markdown = [
+      '---', 'prosiform:', '  Default:', '    data: {files: [rules/my%20policy.yaml, rules/strict.json]}',
+      '    subst: {pairs: [{rules/my%20policy.yaml: strict.json}]}', '---'
+    ].join('\n')
+    expect(await resolveStructuredTarget(policy, '/cap', { writer, markdown })).toEqual({ pathname: chosen, anchor: '/cap' })
+  })
+
+  it.each(['policy.json', 'trial.json'])('rejects a swap with only %s declared', async(file) => {
+    const markdown = [
+      '---', 'prosiform:', '  default:', '    data: {files: [' + file + ']}',
+      '    subst: {pairs: [{policy.json: trial.json}]}', '---'
+    ].join('\n')
+    await expect(resolveStructuredTarget(path.join(root, 'policy.json'), '/cap', { writer, markdown })).rejects.toThrow(/declared/)
+  })
+
   it('uses the active ledger route with decoded keys even when the requested file is absent', async() => {
     const requested = { path: policy, pointer: ['cap'] }
     const effective = { path: chosen, pointer: ['limit/~', '%2F'] }

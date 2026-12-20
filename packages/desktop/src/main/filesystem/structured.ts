@@ -2,7 +2,7 @@ import { constants } from 'node:fs'
 import { open } from 'node:fs/promises'
 import path from 'node:path'
 import { unescape } from 'node:querystring'
-import { isMap, isScalar, isSeq, parse, parseDocument, visit } from 'yaml'
+import { isMap, isScalar, isSeq, parseDocument, visit } from 'yaml'
 
 type Destination = { path: string; pointer: string[] }
 export type StructuredSelection = { requested: Destination; effective: Destination }
@@ -74,9 +74,17 @@ function reference(text: string, owner: string): Target {
 function defaultTarget(markdown: string, writer: string, requested: Destination): Target | undefined {
   const head = /^\uFEFF?---\r?\n([\s\S]*?)^(?:---|\.\.\.)(?:\r?\n|$)/m.exec(markdown)
   if (!head || head.index !== 0) return
-  const metadata = parse(head[1], { maxAliasCount: 0 })
-  const pairs = metadata?.prosiform?.default?.subst?.pairs
-  if (!Array.isArray(pairs)) return
+  const doc = parseDocument(head[1])
+  const presets = doc.get('prosiform')
+  if (!isMap(presets)) return
+  const defaults = presets.items.filter(({ key }) => isScalar(key) &&
+    typeof key.value === 'string' && key.value.trim().toLowerCase() === 'default')
+  if (!defaults.length) return
+  const preset = defaults[0].value
+  if (doc.errors.length || defaults.length !== 1 || !isMap(preset)) throw new Error('Invalid default preset')
+  const { data, subst } = preset.toJS(doc, { maxAliasCount: 0 })
+  const pairs = subst?.pairs ?? []
+  if (!Array.isArray(pairs)) throw new Error('Invalid substitution pairs')
   let exact: Target | undefined
   let swap: Target | undefined
   for (const pair of pairs) {
@@ -96,6 +104,13 @@ function defaultTarget(markdown: string, writer: string, requested: Destination)
     }
   }
   const target = exact ?? swap
+  if (data !== undefined) {
+    if (!Array.isArray(data?.files)) throw new Error('Invalid data declaration')
+    const declared = new Set(data.files.map((file: string) => dataPath(file, path.dirname(writer))))
+    if (!declared.has(requested.path) || (target && !declared.has(target.pathname))) {
+      throw new Error('Structured file is not declared')
+    }
+  }
   if (target) return effectiveTarget({ path: target.pathname, pointer: target.anchor ? pointer(target.anchor) : requested.pointer })
 }
 
