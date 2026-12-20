@@ -56,6 +56,7 @@ class Accessor {
       const id = editor?.sessionStateId
       if (!host || !id) return undefined
       return {
+        configurationDraft: pathname => host.configurationDraft(sender, pathname),
         rename: (documentId, pathname) => host.renameDocument(id, documentId, pathname)
           .catch(error => host.report(error, id)),
         move: documentId => host.moveDocument(id, documentId)

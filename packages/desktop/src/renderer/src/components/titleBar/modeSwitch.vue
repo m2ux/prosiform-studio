@@ -8,7 +8,8 @@
         type="button"
         class="title-bar-button"
         :aria-label="readingLabel"
-        :aria-pressed="reading"
+        :data-config-mode="configFile ? 'preview' : undefined"
+        :aria-pressed="configFile ? configMode === 'preview' : reading"
         :disabled="modeDisabled"
         @click.stop="toggleReading"
       >
@@ -25,8 +26,9 @@
         type="button"
         class="title-bar-button"
         :aria-label="wysiwygLabel"
-        :aria-pressed="wysiwygMode"
-        :disabled="modeDisabled"
+        :data-config-mode="configFile ? 'wysiwyg' : undefined"
+        :aria-pressed="configFile ? configMode === 'wysiwyg' : wysiwygMode"
+        :disabled="modeDisabled || configFile?.readOnly"
         @click.stop="selectWysiwyg"
       >
         <el-icon :size="15">
@@ -42,7 +44,8 @@
         type="button"
         class="title-bar-button"
         :aria-label="sourceLabel"
-        :aria-pressed="sourceMode"
+        :data-config-mode="configFile ? 'edit' : undefined"
+        :aria-pressed="configFile ? configMode === 'edit' : sourceMode"
         :disabled="modeDisabled"
         @click.stop="toggleSource"
       >
@@ -63,8 +66,8 @@
         type="button"
         class="title-bar-button"
         :aria-label="splitLabel"
-        :aria-pressed="splitMode"
-        :disabled="modeDisabled"
+        :aria-pressed="!configFile && splitMode"
+        :disabled="modeDisabled || !!configFile"
         @click.stop="toggleSplit"
       >
         <svg
@@ -141,6 +144,7 @@
 <script setup lang="ts">
 import { hasConfigExtension } from '@shared/markdownExtensions'
 import { computed } from 'vue'
+import { configurationView } from '@/services/configurationTabs'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import { EditPen, Reading, Switch } from '@element-plus/icons-vue'
@@ -164,8 +168,9 @@ const paneStore = usePaneStore()
 const arrangementDisabled = computed(() => currentFile.value?.modeChanging ||
   (!currentFile.value && !paneStore.hasCollapsedPanes))
 
-const modeDisabled = computed(() => !currentFile.value || currentFile.value.modeChanging ||
-  hasConfigExtension(currentFile.value.pathname))
+const configFile = computed(() => currentFile.value && hasConfigExtension(currentFile.value.pathname) ? currentFile.value : null)
+const configMode = computed(() => configFile.value && configurationView(configFile.value).mode)
+const modeDisabled = computed(() => !currentFile.value || currentFile.value.modeChanging)
 const reading = computed(() => !!currentFile.value?.readOnly)
 // Source mode stays switched on while reading, but the document is not shown as source.
 const showingSource = computed(() => sourceCode.value && !reading.value)
@@ -180,16 +185,20 @@ const withShortcut = (label: string, commandId: string): string => {
   return accelerator ? `${label} (${accelerator})` : label
 }
 
-const readingLabel = computed(() => withShortcut(t('readingMode.title'), 'view.read-only-mode'))
-const sourceLabel = computed(() => withShortcut(t('menu.view.sourceCodeMode'), 'view.source-code-mode'))
+const readingLabel = computed(() => withShortcut(t(configFile.value ? 'configModes.preview' : 'readingMode.title'), 'view.read-only-mode'))
+const sourceLabel = computed(() => withShortcut(t(configFile.value ? 'configModes.edit' : 'menu.view.sourceCodeMode'), 'view.source-code-mode'))
 const splitLabel = computed(() => t('titleBar.splitView'))
-const wysiwygLabel = computed(() => t('titleBar.wysiwyg'))
+const wysiwygLabel = computed(() => t(configFile.value ? 'configModes.wysiwyg' : 'titleBar.wysiwyg'))
 
 const toggleSourceEntry = (): void => {
   bus.emit('view:toggle-view-entry', 'sourceCode')
 }
 
 const toggleReading = (): void => {
+  if (configFile.value) {
+    editorStore.SET_CONFIGURATION_MODE('preview')
+    return
+  }
   const file = currentFile.value
   if (file) void editorStore.SET_READ_ONLY(file.id, !file.readOnly)
 }
@@ -202,6 +211,10 @@ const leaveReading = async(): Promise<void> => {
 
 // Choosing the current mode again keeps it, so one mode always stays selected.
 const selectWysiwyg = async(): Promise<void> => {
+  if (configFile.value) {
+    editorStore.SET_CONFIGURATION_MODE('wysiwyg')
+    return
+  }
   if (!currentFile.value || wysiwygMode.value) return
   await leaveReading()
   splitPreview.value = false
@@ -210,6 +223,10 @@ const selectWysiwyg = async(): Promise<void> => {
 
 // From split view, Source keeps the source and closes the preview.
 const toggleSource = async(): Promise<void> => {
+  if (configFile.value) {
+    editorStore.SET_CONFIGURATION_MODE('edit')
+    return
+  }
   if (!currentFile.value) return
   const wasShowing = showingSource.value
   await leaveReading()
@@ -232,7 +249,7 @@ const leaveSplit = async(): Promise<void> => {
 
 const toggleSplit = async(): Promise<void> => {
   const file = currentFile.value
-  if (!file) return
+  if (!file || configFile.value) return
   if (splitMode.value) {
     await leaveSplit()
     return

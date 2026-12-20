@@ -2,7 +2,7 @@ import { constants } from 'node:fs'
 import { open, opendir, stat, type FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 import { buffer } from 'node:stream/consumers'
-import { ipcMain } from 'electron'
+import { ipcMain, type WebContents } from 'electron'
 import { isMarkdownFile } from 'common/filesystem/paths'
 import {
   FOLDER_PREVIEW_ENTRIES,
@@ -47,7 +47,8 @@ const decodeText = (bytes: Buffer, truncated: boolean): string => {
 /** Resolves a document link or a literal config path relative to `dirname`. */
 export const resolveLinkPreview = async(
   href: string, dirname: string, kind: LinkPreviewDestination = 'link',
-  context?: ReturnType<typeof linkContext>
+  context?: ReturnType<typeof linkContext>,
+  configurationDraft?: (pathname: string) => Promise<string | undefined>
 ): Promise<LinkPreviewTarget> => {
   const target = kind === 'path' ? (isConfigFilePath(href) ? href : null) : localLinkDestination(href)
   if (!target) return { kind: 'unsupported' }
@@ -61,6 +62,11 @@ export const resolveLinkPreview = async(
       const effective = await resolveStructuredTarget(pointer.pathname, pointer.anchor, context)
       pathname = effective.pathname
       anchor = effective.anchor
+      const draft = await configurationDraft?.(pathname)
+      if (draft !== undefined) {
+        const { content, start, end } = selectStructuredValue(pathname, anchor, draft)
+        return { kind: 'text', pathname, anchor, configKey: { start, end }, content, truncated: false }
+      }
     }
     const targetStat = await stat(pathname)
     if (targetStat.isDirectory() && !pointer) return readFolderPreview(path.resolve(pathname))
@@ -95,8 +101,10 @@ export const resolveLinkPreview = async(
   }
 }
 
-export const registerLinkPreviewHandlers = (): void => {
+export type ConfigurationDraft = (sender: WebContents, pathname: string) => Promise<string | undefined>
+
+export const registerLinkPreviewHandlers = (configurationDraft: ConfigurationDraft): void => {
   ipcMain.handle('mt::link-preview::resolve', (event, href: string, dirname: string, kind: LinkPreviewDestination, source?: LinkWriter) =>
-    resolveLinkPreview(href, dirname, kind, linkContext(event.sender, source))
+    resolveLinkPreview(href, dirname, kind, linkContext(event.sender, source), pathname => configurationDraft(event.sender, pathname))
   )
 }

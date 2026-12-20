@@ -156,9 +156,12 @@ class WindowSession {
       close: (ids) => this._close(ids),
       saveAll: async(closeTabs) => {
         if (closeTabs) await this._close(this._editor.folderTabs.map((file) => file.id))
-        else
-          for (const file of this._editor.tabs.filter((file) => !file.readOnly && !file.isSaved))
-            await this._save(file.id)
+        else {
+          for (const file of this._editor.tabs.filter(file => !file.readOnly)) {
+            const ready = this._editor.finishConfigurationEdit(file)
+            if (ready && !file.isSaved) await this._save(file.id)
+          }
+        }
       }
     })
     onDocumentViewChange(() => {
@@ -572,6 +575,7 @@ class WindowSession {
   }
 
   private async _close(ids: string[]): Promise<void> {
+    if (this._editor.tabs.some(file => ids.includes(file.id) && !this._editor.finishConfigurationEdit(file))) return
     if (!ids.length || !this._context) return
     await window.electron.ipcRenderer.invoke(
       'mt::state::close-documents',

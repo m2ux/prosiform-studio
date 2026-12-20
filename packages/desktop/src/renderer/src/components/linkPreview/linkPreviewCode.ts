@@ -1,5 +1,4 @@
-import type { ConfigKey } from '@shared/types/files'
-import { computed, defineComponent, h, shallowRef, watchEffect, type PropType, type VNode, type VNodeChild } from 'vue'
+import { computed, defineComponent, h, shallowRef, watchEffect, type VNode, type VNodeChild } from 'vue'
 import prism, { loadLanguage } from '@muyajs/core/utils/prism/index'
 import { renderSyntaxToken, type SyntaxToken } from '@/util/prismTokens'
 import { configPreviewValues, type ConfigPreviewValue } from './configPreviewValues'
@@ -9,9 +8,9 @@ const languageForPath = (pathname: string): string | undefined => {
   return extension === 'yml' ? 'yaml' : extension
 }
 
-const renderCode = <T extends ConfigKey>(
-  source: string, tokens: SyntaxToken[], values: T[],
-  renderValue: (value: T, children: VNodeChild[]) => VNode
+const renderCode = (
+  source: string, tokens: SyntaxToken[], values: ConfigPreviewValue[],
+  renderValue: (value: ConfigPreviewValue, children: VNodeChild[]) => VNode
 ): VNodeChild[] => {
   let index = 0
   let offset = 0
@@ -42,9 +41,7 @@ const renderCode = <T extends ConfigKey>(
 
 export default defineComponent({
   props: {
-    source: Boolean,
     jsonValue: Boolean,
-    selection: { type: Object as PropType<ConfigKey>, default: undefined },
     pathname: { type: String, required: true },
     content: { type: String, required: true }
   },
@@ -68,7 +65,7 @@ export default defineComponent({
         const grammar = prism.languages[lang]
         if (grammar) {
           tokens.value = prism.tokenize(content, grammar)
-          if (!props.source) values.value = configPreviewValues(lang, content, tokens.value)
+          values.value = configPreviewValues(lang, content, tokens.value)
         }
       }).catch(() => {
         // Plain text stays readable if a grammar fails to load.
@@ -81,24 +78,11 @@ export default defineComponent({
       onMouseleave: (event: MouseEvent) => emit('value-leave', event.currentTarget)
     }, children)
 
-    const revealKey = (node: VNode): void => {
-      node.el?.scrollIntoView({ block: 'center', inline: 'nearest' })
-    }
-
-    const renderContent = (): VNodeChild[] => {
-      const parts = tokens.value ?? [props.content]
-      if (!props.source) return renderCode(props.content, parts, values.value, renderValue)
-      const selection = props.selection
-      return renderCode(props.content, parts, selection ? [selection] : [], (_, children) =>
-        h('mark', { onVnodeMounted: revealKey, onVnodeUpdated: revealKey }, children)
-      )
-    }
-
     return () => h('pre', [
       h(
         'code',
         { class: language.value ? `language-${language.value}` : undefined },
-        renderContent()
+        renderCode(props.content, tokens.value ?? [props.content], values.value, renderValue)
       )
     ])
   }

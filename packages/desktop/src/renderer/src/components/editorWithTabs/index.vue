@@ -35,13 +35,12 @@
           </template>
           <div
             class="pane-body"
-            :class="{ 'is-split': sourceCode && splitPreview }"
+            :class="{ 'is-split': !configFile && sourceCode && splitPreview }"
           >
-            <link-preview-code
+            <config-tab
               v-if="configFile"
-              v-bind="configFile"
-              class="config-source"
-              source
+              :key="configFile.id"
+              :file="configFile"
             />
             <editor
               v-show="!configFile"
@@ -51,13 +50,13 @@
               :platform="platform"
             />
             <source-code
-              v-if="sourceCode"
+              v-if="!configFile && sourceCode"
               :markdown="markdown"
               :muya-index-cursor="muyaIndexCursor"
               :text-direction="textDirection"
             />
             <split-preview
-              v-if="sourceCode && splitPreview"
+              v-if="!configFile && sourceCode && splitPreview"
               :text-direction="textDirection"
             />
           </div>
@@ -81,11 +80,11 @@
             >
               {{ file?.filename }}
             </div>
-            <link-preview-code
+            <config-tab
               v-if="config"
-              v-bind="config"
-              class="config-source pane-body"
-              source
+              :key="config.id"
+              :file="config"
+              class="pane-body"
               @click="paneStore.FOCUS_PANE(pane)"
             />
             <pane-preview
@@ -119,9 +118,8 @@ import SourceCode from './sourceCode.vue'
 import SplitPreview from './splitPreview.vue'
 import PanePreview from './panePreview.vue'
 import type { IFileState } from '@shared/types/files'
-import { usePreviewRenderOptions } from './previewOptions'
 import { hasConfigExtension } from '@shared/markdownExtensions'
-import LinkPreviewCode from '../linkPreview/linkPreviewCode'
+import ConfigTab from '../configuration/ConfigTab.vue'
 import LinkPreview from '../linkPreview/index.vue'
 import TabNotifications from './notifications.vue'
 
@@ -140,9 +138,8 @@ const { effectiveSideBarWidth, showBundleOutput, splitPreview, paneArrangement, 
   storeToRefs(useLayoutStore())
 const editorStore = useEditorStore()
 const { currentFile } = storeToRefs(editorStore)
-const renderOptions = usePreviewRenderOptions()
 const configSource = (file?: IFileState | null) => file && hasConfigExtension(file.pathname)
-  ? { key: file.id, pathname: file.pathname, content: file.markdown, selection: file.configKey }
+  ? file
   : null
 const configFile = computed(() => configSource(currentFile.value))
 const paneStore = usePaneStore()
@@ -300,24 +297,6 @@ const paneArea = (pane: number): Record<string, string> | undefined =>
 .pane-body.is-split > .split-preview {
   flex: 1 1 0;
   min-width: 0;
-}
-.config-source {
-  box-sizing: border-box;
-  height: 100%;
-  overflow: auto;
-  margin: 0;
-  padding: 24px;
-  color: var(--editorColor);
-  background: var(--editorBgColor);
-  user-select: text;
-  font-family: v-bind('renderOptions.codeFontFamily');
-  font-size: v-bind('renderOptions.codeFontSize + "px"');
-  line-height: 1.6;
-}
-.config-source :deep(mark) {
-  background: var(--selectionColor);
-  outline: 2px solid var(--themeColor);
-  color: inherit;
 }
 .container:has(.is-resizing) {
   cursor: col-resize;

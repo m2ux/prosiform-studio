@@ -11,11 +11,12 @@ import { registerI18nHandlers } from './i18n'
 import { registerDialogHandlers } from './dialog'
 import { registerDiagramHandlers } from './diagram'
 import { registerLinkHtmlHandler } from './linkHtml'
-import { registerLinkPreviewHandlers } from './linkPreview'
+import { registerLinkPreviewHandlers, type ConfigurationDraft } from './linkPreview'
 import { registerImageClipboardHandlers } from './clipboardImage'
 
 export const registerSandboxIpcHandlers = (
-  fileOperations: FileOperations, readPreviewWhitelist: () => readonly string[], useGitHubCli: () => boolean
+  fileOperations: FileOperations, readPreviewWhitelist: () => readonly string[], useGitHubCli: () => boolean,
+  configurationDraft: ConfigurationDraft
 ): void => {
   registerBootInfo()
   registerFsHandlers(fileOperations)
@@ -30,6 +31,6 @@ export const registerSandboxIpcHandlers = (
   registerDialogHandlers()
   registerDiagramHandlers()
   registerLinkHtmlHandler(readPreviewWhitelist, useGitHubCli)
-  registerLinkPreviewHandlers()
+  registerLinkPreviewHandlers(configurationDraft)
   registerImageClipboardHandlers()
 }

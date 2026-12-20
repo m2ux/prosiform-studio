@@ -39,8 +39,8 @@ test('a selected preset supplies the file and key for hover and activation', asy
     await expect(page.locator('.link-preview-target')).toHaveText('trial.yaml#/chosen')
     await expect(page.locator('.link-preview-text')).toHaveText('12')
     await link.click()
-    await expect(page.locator('.config-source mark')).toHaveText('chosen')
-    await expect(page.locator('.config-source')).toHaveText('chosen: 12')
+    await expect(page.locator('[data-config-selected="true"]')).toContainText('chosen')
+    await expect(page.locator('.config-data')).toContainText('12')
     await expectNoRendererErrors(app)
   } finally {
     await app.close()

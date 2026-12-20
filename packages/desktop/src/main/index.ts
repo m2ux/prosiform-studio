@@ -91,7 +91,8 @@ registerSandboxIpcHandlers({
     return write()
   }
 }, () => accessor.preferences.getItem<string[]>('urlPreviewWhitelist'),
-() => accessor.preferences.getItem<boolean>('useGitHubCliForPreviews'))
+() => accessor.preferences.getItem<boolean>('useGitHubCliForPreviews'),
+(sender, pathname) => accessor.sessionHost.configurationDraft(sender, pathname))
 
 electronApp.setAppUserModelId('com.github.m2ux.markspec')
 

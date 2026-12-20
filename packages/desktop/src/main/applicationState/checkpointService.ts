@@ -155,6 +155,10 @@ export class CheckpointService {
     return { contextToken: token }
   }
 
+  getDocumentText(documentId: string): string {
+    return this._documents.text(documentId)
+  }
+
   initializeRenderer(windowId: string): Promise<RendererInitialization> {
     return this._enqueue(() => {
       const snapshot = this.getWindow(windowId)

@@ -275,6 +275,7 @@ export interface IpcMainEventChannels extends StateIpcMainEvents {
   'mt::tabs-cycle-right': []
   'mt::toggle-view-layout-entry': [entry: string]
   'mt::toggle-view-mode-entry': [entry: string]
+  'mt::configuration-mode': [mode: 'preview' | 'wysiwyg' | 'edit']
   'mt::update-file': [payload: { type: 'add' | 'change' | 'unlink'; change: FileChangeDetail }]
   'mt::update-object-tree': [payload: ProjectTreeEvent]
   'mt::user-preference': [partial: unknown]

@@ -44,6 +44,7 @@ import { t, getCurrentLanguage } from '../../i18n'
 import type { PandocExportPayload, TabOptions } from '@shared/types/files'
 
 export interface ManagedFileActions {
+  configurationDraft(pathname: string): Promise<string | undefined>
   rename(id: string, pathname: string): Promise<void>
   move(id: string): Promise<void>
 }
@@ -406,7 +407,8 @@ ipcMain.on('mt::format-link-click', async(e, { data, dirname, readOnly, pane, so
 
   const { pathname, anchor } = resolved ?? resolveLocalLinkTarget(urlCandidate, dirname ?? '')
   if (config) {
-    const result = await resolveLinkPreview(urlCandidate, dirname ?? '', 'link', linkContext(e.sender, source))
+    const result = await resolveLinkPreview(urlCandidate, dirname ?? '', 'link', linkContext(e.sender, source),
+      managedFileActions(e.sender)?.configurationDraft)
     if (win.isDestroyed()) return
     if (result.kind !== 'text' || !hasConfigExtension(normalizeAndResolvePath(result.pathname))) {
       win.webContents.send('mt::show-notification', {
@@ -417,7 +419,7 @@ ipcMain.on('mt::format-link-click', async(e, { data, dirname, readOnly, pane, so
       return
     }
     openFileOrFolder(win, result.pathname, {
-      readOnly: true, fromLink: true, configKey: result.configKey, pane
+      fromLink: true, configKey: result.configKey, configAnchor: result.anchor, pane
     })
     return
   }
