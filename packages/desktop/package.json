@@ -2,7 +2,7 @@
   "name": "marktext",
   "productName": "Prosiform Studio",
   "desktopName": "markspec.desktop",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "A Markdown editor for agent specs, skills, and instructions.",
   "license": "MIT",
   "main": "./out/main/index.js",

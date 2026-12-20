@@ -1,6 +1,6 @@
 {
   "name": "marktext-monorepo",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Prosiform Studio monorepo",
   "private": true,
   "homepage": "https://github.com/m2ux/prosiform-studio",
