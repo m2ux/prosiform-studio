@@ -11,6 +11,7 @@
         ref="documentArea"
         class="document-body"
         :class="paneArrangement !== 'single' && `is-${paneArrangement}`"
+        :style="paneGridStyle"
         @dragover.capture="overPaneSlot"
         @dragleave="leavePaneGrid"
         @drop.capture="dropOnPaneSlot"
@@ -95,6 +96,22 @@
               :text-direction="textDirection"
             />
           </div>
+          <div
+            v-for="axis in paneDividers"
+            :key="axis"
+            class="pane-divider"
+            :class="[`is-${axis}`, { 'is-dragging': dividerDrag?.axis === axis }]"
+            role="separator"
+            :aria-orientation="axis === 'column' ? 'vertical' : 'horizontal'"
+            :aria-valuemin="MIN_PANE_SHARE"
+            :aria-valuemax="100 - MIN_PANE_SHARE"
+            :aria-valuenow="paneShares[axis]"
+            tabindex="0"
+            @pointerdown="startDividerDrag($event, axis)"
+            @pointermove="moveDivider"
+            @lostpointercapture="dividerDrag = undefined"
+            @keydown="resizeDividerWithKeyboard($event, axis)"
+          />
         </template>
       </div>
     </div>
@@ -106,7 +123,7 @@
 <script setup lang="ts">
 import { useLayoutStore } from '@/store/layout'
 import { MIN_EDITOR_WIDTH } from '@/util/editorLayout'
-import { computed, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useEditorStore } from '@/store/editor'
 import { PANE_DRAG_TYPE, usePaneStore } from '@/store/panes'
@@ -147,6 +164,57 @@ const projectStore = useProjectStore()
 const { isSplit, paneCount, paneViewKeys, draggedPane } = storeToRefs(paneStore)
 const documentArea = ref<HTMLDivElement | null>(null)
 const paneDropSlot = ref<number | null>(null)
+
+type DividerAxis = 'column' | 'row'
+const MIN_PANE_SHARE = 20
+const paneShares = reactive({ column: 50, row: 50 })
+const paneDividers = computed<DividerAxis[]>(() => paneArrangement.value === 'quarters' ? ['column', 'row'] : ['column'])
+const dividerDrag = ref<{ axis: DividerAxis; pointerId: number; origin: number; share: number; span: number }>()
+const paneTracks = (share: number): string =>
+  `minmax(0, ${share}fr) var(--pane-divider-size) minmax(0, ${100 - share}fr)`
+const paneGridStyle = computed(() => isSplit.value ? {
+  '--pane-columns': paneTracks(paneShares.column),
+  '--pane-rows': paneTracks(paneShares.row)
+} : undefined)
+
+const setPaneShare = (axis: DividerAxis, share: number): void => {
+  paneShares[axis] = Math.max(MIN_PANE_SHARE, Math.min(100 - MIN_PANE_SHARE, Math.round(share)))
+}
+
+const startDividerDrag = (event: PointerEvent, axis: DividerAxis): void => {
+  if (!event.isPrimary || event.button !== 0 || !documentArea.value) return
+  const divider = event.currentTarget as HTMLElement
+  const columns = axis === 'column'
+  const span = columns
+    ? documentArea.value.clientWidth - divider.offsetWidth
+    : documentArea.value.clientHeight - divider.offsetHeight
+  if (span <= 0) return
+  event.preventDefault()
+  divider.setPointerCapture(event.pointerId)
+  dividerDrag.value = { axis, pointerId: event.pointerId, origin: columns ? event.clientX : event.clientY, share: paneShares[axis], span }
+}
+
+const moveDivider = (event: PointerEvent): void => {
+  const drag = dividerDrag.value
+  if (drag?.pointerId !== event.pointerId) return
+  const position = drag.axis === 'column' ? event.clientX : event.clientY
+  setPaneShare(drag.axis, drag.share + (position - drag.origin) / drag.span * 100)
+}
+
+const resizeDividerWithKeyboard = (event: KeyboardEvent, axis: DividerAxis): void => {
+  const increase = axis === 'column' ? 'ArrowRight' : 'ArrowDown'
+  const decrease = axis === 'column' ? 'ArrowLeft' : 'ArrowUp'
+  let share = paneShares[axis]
+  if (event.key === increase) share += 5
+  else if (event.key === decrease) share -= 5
+  else if (event.key === 'Home') share = MIN_PANE_SHARE
+  else if (event.key === 'End') share = 100 - MIN_PANE_SHARE
+  else return
+  event.preventDefault()
+  setPaneShare(axis, share)
+}
+
+watch(paneArrangement, () => { dividerDrag.value = undefined })
 
 const paneSlot = (event: DragEvent): number | null => {
   const source = draggedPane.value
@@ -192,9 +260,9 @@ const otherPanes = computed(() =>
     })
 )
 
-// Panes keep fixed cells, numbered left to right then top to bottom; the editor moves between them.
+// Panes occupy odd-numbered tracks. The dividers use the tracks between them.
 const paneArea = (pane: number): Record<string, string> | undefined =>
-  isSplit.value ? { gridRow: String(Math.floor(pane / 2) + 1), gridColumn: String((pane % 2) + 1) } : undefined
+  isSplit.value ? { gridRow: pane < 2 ? '1' : '3', gridColumn: pane % 2 === 0 ? '1' : '3' } : undefined
 </script>
 
 <style scoped>
@@ -230,12 +298,50 @@ const paneArea = (pane: number): Record<string, string> | undefined =>
 }
 .document-body.is-halves,
 .document-body.is-quarters {
+  --pane-divider-size: 6px;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: var(--pane-columns);
   grid-template-rows: minmax(0, 1fr);
 }
 .document-body.is-quarters {
-  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-template-rows: var(--pane-rows);
+}
+.pane-divider {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+}
+.pane-divider::after {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  background: var(--editorColor10);
+  pointer-events: none;
+  content: '';
+}
+.pane-divider.is-column {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  cursor: col-resize;
+}
+.pane-divider.is-column::after {
+  width: 1px;
+}
+.pane-divider.is-row {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  cursor: row-resize;
+}
+.pane-divider.is-row::after {
+  height: 1px;
+}
+.pane-divider:hover::after,
+.pane-divider.is-dragging::after {
+  background: var(--editorColor50);
+}
+.pane-divider:focus-visible {
+  outline: 2px solid var(--focusColor);
+  outline-offset: -2px;
 }
 .document-pane {
   position: relative;

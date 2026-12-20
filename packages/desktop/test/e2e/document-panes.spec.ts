@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { expectNoRendererErrors, launchElectron, waitForEditor, waitForMenuReady } from './helpers'
 
 const writeDocs = (): string => {
@@ -111,6 +111,93 @@ test('split panes open each followed link in the next pane', async() => {
     await expect(page.locator('.mu-editor h1')).toContainText('D doc')
   } finally {
     await app.evaluate(({ app }) => app.exit(0)).catch(() => {})
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('document pane dividers resize both layouts and keep the panes and tabs in place', async() => {
+  const dir = writeDocs()
+  const { app, page } = await launchElectron([path.join(dir, 'index.md'), path.join(dir, 'e.md')], {
+    preferences: { language: 'en', defaultOpenMode: 'read' }
+  })
+  const grid = page.locator('.document-body')
+  const column = grid.locator('[role="separator"][aria-orientation="vertical"]')
+  const row = grid.locator('[role="separator"][aria-orientation="horizontal"]')
+  const boxOf = async(locator: Locator) => {
+    const box = await locator.boundingBox()
+    if (!box) throw new Error('Expected the pane or its divider to be visible')
+    return box
+  }
+  const bounds = (index: number) => boxOf(pane(page, index))
+  const drag = async(axis: 'column' | 'row', destination: number) => {
+    const box = await boxOf(axis === 'column' ? column : row)
+    const x = box.x + box.width / 4
+    const y = box.y + box.height / 4
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(axis === 'column' ? destination : x, axis === 'row' ? destination : y, { steps: 8 })
+    await page.mouse.up()
+  }
+
+  try {
+    await waitForEditor(page)
+    await page.locator('.tabs-container > li').filter({ hasText: 'index.md' }).click()
+    await expect(grid.locator('[role="separator"]')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Split into Halves' }).click()
+    await expect(row).toHaveCount(0)
+    await expect(column).toHaveCSS('cursor', 'col-resize')
+
+    const area = await boxOf(grid)
+    const initialLeft = await bounds(0)
+    const initialRight = await bounds(1)
+    await drag('column', area.x + area.width * 0.65)
+    expect((await bounds(0)).width).toBeGreaterThan(initialLeft.width + 30)
+    expect((await bounds(1)).width).toBeLessThan(initialRight.width - 30)
+
+    await page.getByRole('button', { name: 'Split into Quarters' }).click()
+    await expect(row).toHaveCSS('cursor', 'row-resize')
+    await followLink(page, 'Bee')
+    await pane(page, 1).getByRole('link', { name: 'On to Cee' }).click()
+    await pane(page, 2).getByRole('link', { name: 'On to Dee' }).click()
+    await expect.poll(() => paneTitles(page)).toEqual(['index.md', 'b.md', 'c.md', 'd.md'])
+
+    const tabs = grid.locator('.tabs-container > li')
+    const initialTabs = await tabs.allTextContents()
+    expect(initialTabs).toHaveLength(5)
+    const topBefore = await bounds(0)
+    const bottomBefore = await bounds(2)
+    await drag('column', area.x + area.width * 0.4)
+    await drag('row', area.y + area.height * 0.65)
+    const [topLeft, topRight, bottomLeft, bottomRight] = await Promise.all([bounds(0), bounds(1), bounds(2), bounds(3)])
+    expect(topLeft.width).toBeLessThan(topBefore.width - 30)
+    expect(topLeft.height).toBeGreaterThan(topBefore.height + 30)
+    expect(bottomLeft.height).toBeLessThan(bottomBefore.height - 30)
+    expect(topLeft.width).toBeCloseTo(bottomLeft.width)
+    expect(topRight.width).toBeCloseTo(bottomRight.width)
+    expect(topLeft.height).toBeCloseTo(topRight.height)
+    expect(bottomLeft.height).toBeCloseTo(bottomRight.height)
+
+    for (const [x, y, share] of [[area.x + 1, area.y + 1, '20'], [area.x + area.width - 1, area.y + area.height - 1, '80']] as const) {
+      await drag('column', x)
+      await drag('row', y)
+      await expect(column).toHaveAttribute('aria-valuenow', share)
+      await expect(row).toHaveAttribute('aria-valuenow', share)
+      for (const index of [0, 1, 2, 3]) {
+        const size = await bounds(index)
+        expect(size.width).toBeGreaterThan(area.width * 0.15)
+        expect(size.height).toBeGreaterThan(area.height * 0.15)
+      }
+    }
+    await column.press('ArrowLeft')
+    await expect(column).toHaveAttribute('aria-valuenow', '75')
+    await row.press('ArrowUp')
+    await expect(row).toHaveAttribute('aria-valuenow', '75')
+    expect(await tabs.allTextContents()).toEqual(initialTabs)
+    expect(await paneTitles(page)).toEqual(['index.md', 'b.md', 'c.md', 'd.md'])
+    await expect(grid.locator('.document-pane.is-focused')).toHaveAttribute('data-pane', '0')
+    await expectNoRendererErrors(app)
+  } finally {
+    await app.close()
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
