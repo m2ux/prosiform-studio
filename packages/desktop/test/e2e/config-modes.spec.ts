@@ -120,3 +120,81 @@ test('explicitly read-only configuration tabs allow inspection and refuse writes
     await app.close()
   }
 })
+
+test('autosave writes the applied change without accepting the next field', async() => {
+  const { config, original } = fixtures()
+  const { app, page } = await launchElectron([config], {
+    preferences: { language: 'en', autoSave: true, autoSaveDelay: 1500 },
+    suppressErrorDialog: true
+  })
+  try {
+    await mode(page, 'wysiwyg').click()
+    const data = page.locator('.config-data')
+    const input = data.locator('.config-field-input')
+    await data.getByRole('button', { name: 'Edit cap' }).click()
+    await input.fill('12')
+    await input.press('Enter')
+    await data.getByRole('button', { name: 'Edit code' }).click()
+    await input.fill('unfinished')
+    await expect.poll(() => fs.readFileSync(config, 'utf8')).toBe(original.replace('cap: 7', 'cap: 12'))
+    await expect(input).toBeFocused()
+    await expect(input).toHaveValue('unfinished')
+    await input.press('Escape')
+    await expect(data).toContainText('007')
+    await expectNoRendererErrors(app)
+  } finally {
+    await app.evaluate(({ app }) => app.exit(0))
+  }
+})
+
+test('canceling a save after recovery preserves both the draft and the external edit', async() => {
+  const { config, original } = fixtures()
+  const userDataDir = test.info().outputPath('profile')
+  const statePath = path.join(userDataDir, 'state', 'application-state.json')
+  const contentKind = () => JSON.parse(fs.readFileSync(statePath, 'utf8')).session.windows[0].documents[0].content.kind
+  const first = await launchElectron([config], {
+    userDataDir,
+    preferences: { language: 'en', autoSave: false, defaultOpenMode: 'read' },
+    suppressErrorDialog: true
+  })
+  try {
+    await mode(first.page, 'wysiwyg').click()
+    await first.page.getByRole('button', { name: 'Edit cap' }).click()
+    const input = first.page.locator('.config-field-input')
+    await input.fill('12345')
+    await input.press('Enter')
+    await expect.poll(contentKind).toBe('recovery')
+    expect(fs.readFileSync(config, 'utf8')).toBe(original)
+    await expectNoRendererErrors(first.app)
+  } finally {
+    await first.app.evaluate(({ app }) => app.exit(0))
+    await first.app.close()
+  }
+
+  const external = original.replace('cap: 7', 'cap: 333')
+  fs.writeFileSync(config, external)
+  const { app, page } = await launchElectron([], { userDataDir, suppressErrorDialog: true })
+  try {
+    const data = page.locator('.config-data')
+    await expect(data).toContainText('12345')
+    await app.evaluate(({ dialog }) => {
+      const state = globalThis as unknown as { overwritePrompt: string }
+      dialog.showMessageBox = async(...args: [Electron.MessageBoxOptions] | [Electron.BaseWindow, Electron.MessageBoxOptions]) => {
+        const options = args.length === 1 ? args[0] : args[1]
+        state.overwritePrompt = options.message
+        return { response: 1, checkboxChecked: false }
+      }
+    })
+    await sendIpcToRenderer(app, 'mt::editor-ask-file-save')
+    await expect.poll(() => app.evaluate(() =>
+      (globalThis as unknown as { overwritePrompt: string }).overwritePrompt
+    )).toContain('policy.yaml')
+    expect(fs.readFileSync(config, 'utf8')).toBe(external)
+    expect(contentKind()).toBe('recovery')
+    await expect(data).toContainText('12345')
+    await expectNoRendererErrors(app)
+  } finally {
+    await app.evaluate(({ app }) => app.exit(0))
+    await app.close()
+  }
+})

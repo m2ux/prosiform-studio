@@ -156,9 +156,12 @@ class WindowSession {
       close: (ids) => this._close(ids),
       saveAll: async(closeTabs) => {
         if (closeTabs) await this._close(this._editor.folderTabs.map((file) => file.id))
-        else
-          for (const file of this._editor.tabs.filter((file) => !file.readOnly && !file.isSaved))
-            await this._save(file.id)
+        else {
+          for (const file of this._editor.tabs.filter(file => !file.readOnly)) {
+            const ready = this._editor.finishConfigurationEdit(file)
+            if (ready && !file.isSaved) await this._save(file.id)
+          }
+        }
       }
     })
     onDocumentViewChange(() => {
@@ -548,8 +551,6 @@ class WindowSession {
   }
 
   private async _save(id: string, saveAs = false): Promise<SaveDocumentResult> {
-    const file = this._editor.tabs.find(tab => tab.id === id)
-    if (file && !this._editor.finishConfigurationEdit(file)) return { status: 'canceled' }
     const checkpoint = await this._flush()
     if (
       !this._context ||
