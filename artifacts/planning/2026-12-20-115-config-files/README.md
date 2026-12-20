@@ -41,3 +41,26 @@ All 41 local Electron tests passed on a private display. They cover configuratio
 ## Plan decisions
 
 The user confirmed view-only tabs. No scope changes were made or deferred.
+
+## Five-pass review
+
+[PR #116](https://github.com/m2ux/prosiform-studio/pull/116) targets develop at af761d3f, also the merge base. Review started on 3c66dd6 in a clean worktree and finished on [b6448ca18](https://github.com/m2ux/prosiform-studio/commit/b6448ca186fa6bf702056fe186619c94a1ce1ae3). The following anchors refer to the original revision under packages/desktop/src.
+
+| Severity | Pass | Reproduction and resolution | Regression check |
+| --- | --- | --- | --- |
+| High | 3 | At main/applicationState/sessionHost.ts:1248 and 1416, Save As and rename could give an editable tab a configuration path. At line 1522, recovery could recreate a deleted configuration. Reject cross-format rebinding and exclude these files from save and deleted-file recovery. | Electron tests exercise Save As, both rename directions and closing after deletion with Save selected. |
+| Medium | 2 | At main/filesystem/structured.ts:77, unrelated YAML aliases blocked ordinary links. The default route also ignored file declarations. Read the default preset subtree, match its name case-insensitively and check both declared paths. | Resolver tests cover aliases, mixed case and each absent declaration. |
+| Medium | 4 | At renderer/src/components/linkPreview/linkPreviewCode.ts:89 and main/applicationState/sessionHost.ts:889, a repeated activation could leave a key out of view or use stale source. Refresh changed tabs and reveal the key on update. | Split-pane tests follow the same link after scrolling and after inserting lines on disk. |
+| Medium | 5 | At main/menu/actions/file.ts:385, parsed angle-bracket filenames with spaces failed the generic whitespace check. Recognize parsed local configuration links before that check. | Edit and Reading Mode tests exercise bare files and pointers with spaces. |
+| Low | 1 | At main/filesystem/structured.ts:125 and main/ipc/linkPreview.ts:80, numeric conversion dropped the sign of JSON negative zero and binary targets lost their unresolved state. Preserve JSON tokens and report unresolved pointers. | Resolver tests cover numeric spelling and a binary target. |
+
+GitNexus traced the preview, filesystem and bundle paths. The dependency graph had partial Vue and dynamic-call coverage. Direct source inspection and desktop tests covered tab reuse, session writes and link activation. The fifth pass included a fix and its regression tests.
+
+### Verification at b6448ca18
+
+- Desktop unit tests passed 1,921 with two skipped. Four website Markdown tests passed.
+- The build, typecheck and all 892 translation keys across 14 locales passed. Lint reported 156 warnings and zero errors.
+- The eight configuration scenarios and the native preset test passed on a private display with the Structured Keys compiler. The broader local run’s final summary was unavailable.
+- All 12 hosted checks passed. The [desktop suite](https://github.com/m2ux/prosiform-studio/actions/runs/50618975072) passed 794 tests with seven skipped. [Linux and Windows tests](https://github.com/m2ux/prosiform-studio/actions/runs/50618975015), [lint](https://github.com/m2ux/prosiform-studio/actions/runs/50618975039), [website validation](https://github.com/m2ux/prosiform-studio/actions/runs/50618975073) and [platform builds](https://github.com/m2ux/prosiform-studio/actions/runs/50618975013) passed.
+
+**Verdict**  All reproduced findings are fixed. Ready for the required independent PR approval.
