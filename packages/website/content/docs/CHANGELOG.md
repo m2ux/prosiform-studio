@@ -1,3 +1,14 @@
+## Prosiform Studio 0.11.0
+
+### Document panes
+
+- Drag the column divider in two- or four-pane layouts and the row divider in four-pane layouts. All panes stay visible, with their tabs and editing focus in place. Divider resizing also works with the keyboard. [#119](https://github.com/m2ux/prosiform-studio/pull/119)
+
+### Configuration files
+
+- Open JSON, YAML, YML and TOML files in structured Preview, edit individual values in WYSIWYG, or switch to highlighted source with folding. The views share the same draft and undo history. [#116](https://github.com/m2ux/prosiform-studio/pull/116), [#120](https://github.com/m2ux/prosiform-studio/pull/120)
+- Follow Structured Keys links to individual values, including substitutions from the selected Prosiform bundle preset. Studio can reveal the target in an open configuration tab using its current draft. [#116](https://github.com/m2ux/prosiform-studio/pull/116), [#120](https://github.com/m2ux/prosiform-studio/pull/120)
+
 ## Prosiform Studio 0.10.0
 
 ### Metadata previews
